@@ -107,6 +107,11 @@ def verify_chain(db_path: Path) -> Dict[str, Any]:
     return {"ok": True, "entries": len(rows), "headHash": prev if rows else None}
 
 
+# Record an evidence dispatch (real or simulated) in the hash-chained audit log.
+def log_dispatch(db_path: Path, post_id: str, actor: str, detail: Dict[str, Any]) -> Dict[str, Any]:
+    return log_event(db_path, "DISPATCH_EVIDENCE", post_id, actor, detail)
+
+
 # ----------------------------------------------------------------------------------------------- status workflow
 def set_status(db_path: Path, post_id: str, status: str, note: str = "", actor: str = "analyst",
                officer: Optional[Dict[str, str]] = None) -> Dict[str, Any]:

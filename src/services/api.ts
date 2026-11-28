@@ -20,6 +20,26 @@ export interface ScanTextPayload {
   analyst?: string;
 }
 
+export interface DispatchPayload {
+  recipientEmail: string;
+  recipientRole: string;
+  remarks?: string;
+  pdfBase64: string;
+  filename: string;
+}
+
+export interface DispatchResult {
+  status: 'SENT' | 'SIMULATED_DISPATCH';
+  mode: 'smtp' | 'dry_run';
+  recipientEmail: string;
+  recipientRole: string;
+  pdfSha256: string;
+  pdfBytes: number;
+  dispatchedAt: string;
+  caseId: string;
+  message: string;
+}
+
 export interface ChannelScanPayload {
   channel: string;
   limit?: number;
@@ -312,6 +332,43 @@ export const prahariApi = {
       return await res.json();
     } catch {
       return null;
+    }
+  },
+
+  /** Station Ed25519 public key (public endpoint). Null when the backend is unreachable. */
+  async getPublicKey(): Promise<{ keyId: string; publicKey: string; algorithm: string } | null> {
+    try {
+      const res = await fetch(`${API_BASE_URL}/pubkey`, { signal: AbortSignal.timeout(20000) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /**
+   * E-mail a dossier PDF to a higher authority (SMTP on the server, or a logged dry run when SMTP is not set up).
+   * `offline: true` means the backend could not be reached at all.
+   */
+  async dispatchDossierEmail(postId: string, payload: DispatchPayload): Promise<{ ok: boolean; result?: DispatchResult; error?: string; offline?: boolean }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/dossier/${encodeURIComponent(postId)}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(90000),
+      });
+      if (res.ok) return { ok: true, result: await res.json() };
+      let error = `Dispatch failed (${res.status})`;
+      try {
+        const err = await res.json();
+        if (typeof err.detail === 'string') error = err.detail;
+        else if (Array.isArray(err.detail) && err.detail[0]?.msg) error = String(err.detail[0].msg);
+      } catch {
+        /* keep status message */
+      }
+      return { ok: false, error };
+    } catch {
+      return { ok: false, offline: true, error: 'Backend not reachable' };
     }
   },
 

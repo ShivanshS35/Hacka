@@ -25,6 +25,16 @@ The API is available at `http://localhost:8000`; OpenAPI docs are at `/docs` (cl
 
 Every `/api/*` route except `/api/health`, `/api/pubkey` and `POST /api/auth/login` returns 401 without `Authorization: Bearer <officer token or service token>`. `POST /api/auth/login` takes `{username, password}` and returns `{accessToken, officer}`; `GET /api/auth/me` returns the signed-in officer. Five failed logins for one username lock it for 15 minutes. The WebSocket `/ws/stream` expects `{"type":"auth","token":"<token>"}` as its first message and closes with code 1008 otherwise.
 
+**Evidence dispatch:** `POST /api/dossier/{id}/dispatch` (INSPECTOR+) takes `{recipientEmail, recipientRole, remarks?, pdfBase64, filename}`, checks the attachment is a PDF of at most 10 MB, and records `DISPATCH_EVIDENCE` (recipient, role, PDF SHA-256, officer) in the hash-chained audit log. It sends real e-mail only when SMTP is configured; otherwise it answers `SIMULATED_DISPATCH` and nothing leaves the server.
+
+| Variable | Meaning |
+|---|---|
+| `PRAHARI_SMTP_HOST` | SMTP server. Unset = dry-run mode (default). |
+| `PRAHARI_SMTP_PORT` | Default `587` (STARTTLS, required); `465` uses implicit TLS. |
+| `PRAHARI_SMTP_USER` / `PRAHARI_SMTP_PASS` | Login for the SMTP server. |
+| `PRAHARI_SMTP_FROM` | Sender address (defaults to the SMTP user). |
+| `PRAHARI_DISPATCH_ALLOWED_DOMAINS` | Optional comma-separated recipient domains, e.g. `police.rajasthan.gov.in`. Strongly recommended once SMTP is on, so evidence cannot be mailed to arbitrary addresses. |
+
 **Roles:** CONSTABLE < INSPECTOR < DSP < ADMIN. Anyone signed in can view and triage (e.g. REVIEWING); marking a case ESCALATED or CLOSED, and uploading or deleting NCRP complaint data, needs INSPECTOR or above (HTTP 403 otherwise). The audit actor is always the signed-in officer, e.g. `INSPECTOR Vikram Singh Rathore [RJ-CY-4412] (Alwar)`; any `analyst` value sent by the client is ignored.
 | `PRAHARI_CORS_ORIGINS` | no | Comma-separated exact origins. Default `http://localhost:5173`. `*` is refused. |
 | `PRAHARI_CORS_REGEX` | no | Optional origin regex (e.g. your own Vercel previews only). Unset by default. |

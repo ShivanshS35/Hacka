@@ -21,6 +21,7 @@ from auth import OfficerProfile, SYSTEM_ACCOUNT, LoginLocked, get_current_office
 from classifier import classify_text, detect_direction
 import casework
 import complaints
+import dispatch
 import evidence
 import images
 from sign import StationSigner
@@ -897,6 +898,96 @@ def verify_dossier_hash(post_id: str, analyst: str = "analyst", officer: Officer
     # Also check the record's evidence-chain link and its Ed25519 signature.
     result["evidenceChain"] = evidence.verify_record(DB_PATH, post_id)
     return result
+
+
+class DispatchRequest(BaseModel):
+    recipientEmail: str = Field(min_length=3, max_length=254)
+    recipientRole: str = Field(min_length=1, max_length=80)
+    remarks: Optional[str] = Field(default="", max_length=1000)
+    pdfBase64: str = Field(min_length=8, max_length=dispatch.MAX_PDF_BASE64_CHARS + 64)
+    filename: str = Field(default="prahari_evidence.pdf", max_length=120)
+
+    @field_validator("recipientEmail")
+    @classmethod
+    def _email(cls, value: str) -> str:
+        value = value.strip()
+        if not dispatch.valid_email(value):
+            raise ValueError("recipientEmail is not a valid e-mail address")
+        return value
+
+    @field_validator("recipientRole")
+    @classmethod
+    def _role(cls, value: str) -> str:
+        value = re.sub(r"[\r\n]+", " ", value).strip()
+        if not value:
+            raise ValueError("recipientRole must not be blank")
+        return value
+
+
+# Case summary used in the e-mail body (risk level comes from the alert builder when the post is in memory).
+def _dispatch_summary(post: Dict[str, Any]) -> Dict[str, Any]:
+    alert = next((a for a in build_alerts([post]) if a["postId"] == post["id"]), None)
+    ents = post.get("entities") or {}
+    identifiers = [f"UPI {u}" for u in ents.get("upis", [])] + [f"Phone {p}" for p in ents.get("phones", [])] + \
+                  [f"Wallet {w}" for w in ents.get("wallets", [])] + [f"Bank a/c {b}" for b in ents.get("bankAccounts", [])] + \
+                  [f"IFSC {c}" for c in ents.get("ifscCodes", []) or []] + [f"Handle {h}" for h in ents.get("handles", [])]
+    link = evidence.links_by_record(DB_PATH).get(post["id"]) or {}
+    return {"caseId": alert["alertId"] if alert else post["id"], "postId": post["id"],
+            "district": post.get("districtName") or post.get("districtId"), "riskLevel": alert["riskLevel"] if alert else "N/A",
+            "categories": post.get("categories") or [], "channel": post.get("channel"), "platform": post.get("platform"),
+            "capturedAtUtc": post.get("capturedAtUtc") or post.get("timestamp"), "identifiers": identifiers,
+            "sha256": post.get("sha256"), "chainSequence": link.get("sequence")}
+
+
+# E-mail the dossier PDF to a higher authority. Sends over SMTP when PRAHARI_SMTP_HOST is set; otherwise records a
+# simulated dispatch (dry run). Every attempt is written to the hash-chained audit log as DISPATCH_EVIDENCE.
+@protected.post("/api/dossier/{post_id}/dispatch")
+async def dispatch_dossier(post_id: str, req: DispatchRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Dispatching evidence to an authority")
+    post = next((p for p in INTERCEPTS_STORE if p["id"] == post_id), None) or casework.stored_post(DB_PATH, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail=f"Dossier not found: {post_id}")
+    if not dispatch.recipient_allowed(req.recipientEmail):
+        raise HTTPException(status_code=403, detail="Recipient domain is not on PRAHARI_DISPATCH_ALLOWED_DOMAINS")
+    try:
+        pdf = dispatch.decode_pdf(req.pdfBase64)
+    except dispatch.DispatchError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    pdf_sha256 = dispatch.sha256_hex(pdf)
+    filename = dispatch.safe_filename(req.filename)
+    remarks = (req.remarks or "").strip()
+    summary = _dispatch_summary(post)
+    dispatched_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    cfg = dispatch.smtp_config()
+    detail = {"recipientEmail": req.recipientEmail, "recipientRole": req.recipientRole, "pdfSha256": pdf_sha256,
+              "pdfBytes": len(pdf), "filename": filename, "caseId": summary["caseId"], "remarks": remarks[:200],
+              "mode": "smtp" if cfg else "dry_run", "officer": officer.audit_meta()}
+
+    if cfg is None:
+        detail["status"] = "SIMULATED_DISPATCH"
+        await asyncio.to_thread(casework.log_dispatch, DB_PATH, post_id, officer.actor(), detail)
+        return {"status": "SIMULATED_DISPATCH", "mode": "dry_run", "recipientEmail": req.recipientEmail,
+                "recipientRole": req.recipientRole, "pdfSha256": pdf_sha256, "pdfBytes": len(pdf),
+                "dispatchedAt": dispatched_at, "caseId": summary["caseId"],
+                "message": "SMTP not configured; logged as simulated authority dispatch."}
+
+    subject = f"[PRAHARI] Evidence {summary['caseId']} | {summary['district']} | Risk {summary['riskLevel']}"
+    body = dispatch.build_body(summary, req.recipientRole, remarks, officer.actor(), pdf_sha256)
+    msg = dispatch.build_message(cfg, req.recipientEmail, subject, body, pdf, filename)
+    try:
+        await asyncio.to_thread(dispatch.send, cfg, msg)
+    except Exception as exc:   # SMTP, TLS or network failure: record it, never leak server details
+        detail["status"] = "FAILED"
+        detail["error"] = type(exc).__name__
+        await asyncio.to_thread(casework.log_dispatch, DB_PATH, post_id, officer.actor(), detail)
+        raise HTTPException(status_code=502, detail="The mail server did not accept the message; nothing was sent") from exc
+    detail["status"] = "SENT"
+    await asyncio.to_thread(casework.log_dispatch, DB_PATH, post_id, officer.actor(), detail)
+    return {"status": "SENT", "mode": "smtp", "recipientEmail": req.recipientEmail, "recipientRole": req.recipientRole,
+            "pdfSha256": pdf_sha256, "pdfBytes": len(pdf), "dispatchedAt": dispatched_at, "caseId": summary["caseId"],
+            "message": f"Sent via SMTP to {req.recipientEmail}."}
 
 
 # -----------------

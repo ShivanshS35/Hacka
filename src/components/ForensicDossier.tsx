@@ -22,13 +22,16 @@ import {
   Maximize2,
   X,
   Sparkles,
-  ShieldAlert
+  ShieldAlert,
+  Send
 } from 'lucide-react';
 import { InterceptPost, VerifyResult } from '../types';
 import { chainOk, describeChain, NO_TIMESTAMP_NOTE } from '../utils/evidenceChain';
 import { prahariApi } from '../services/api';
 import { sound } from '../utils/audio';
 import { generateDossierPDF } from '../utils/pdfGenerator';
+import { collectReportContext } from '../utils/reportContext';
+import { DispatchToAuthority } from './DispatchToAuthority';
 import { INITIAL_INTERCEPTS } from '../data/mockData';
 
 interface ForensicDossierProps {
@@ -52,6 +55,8 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
   const [activePost, setActivePost] = useState<InterceptPost>(() => post || caseList[0]);
   const [viewMode, setViewMode] = useState<DossierViewMode>('BINDER');
   const [copied, setCopied] = useState(false);
+  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [verify, setVerify] = useState<
     { state: 'busy' } | { state: 'ok'; result: VerifyResult } | { state: 'missing' } | { state: 'offline' } | null
   >(null);
@@ -106,9 +111,15 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
     else setVerify({ state: out.status === 'not_found' ? 'missing' : 'offline' });
   };
 
-  const handleWaxSealClick = () => {
+  // Builds the Section 63 BSA draft report with the officer, a fresh server verification and the station key.
+  const handleWaxSealClick = async () => {
     sound.playWaxSealStamp();
-    generateDossierPDF(activePost);
+    setExporting(true);
+    try {
+      generateDossierPDF(activePost, await collectReportContext(activePost));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const getCategoryColor = (cat: string) => {
@@ -250,14 +261,29 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
 
           <button
             onClick={handleWaxSealClick}
-            className="flex items-center gap-1.5 bg-gradient-to-r from-red-700 via-rose-700 to-red-800 hover:brightness-110 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-[0_0_15px_rgba(220,38,38,0.4)] border border-red-500/40 active:translate-y-0.5 transition-all"
+            disabled={exporting}
+            title="Section 63 BSA 2023 draft evidence certificate & forensic report (PDF)"
+            className="flex items-center gap-1.5 bg-gradient-to-r from-red-700 via-rose-700 to-red-800 hover:brightness-110 disabled:opacity-60 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold shadow-[0_0_15px_rgba(220,38,38,0.4)] border border-red-500/40 active:translate-y-0.5 transition-all"
           >
             <Download className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">EXPORT DEMO REPORT</span>
+            <span className="hidden sm:inline">{exporting ? 'PREPARING…' : 'EXPORT EVIDENCE PDF'}</span>
             <span className="sm:hidden">PDF</span>
+          </button>
+          <button
+            onClick={() => {
+              sound.playClick();
+              setDispatchOpen((v) => !v);
+            }}
+            aria-expanded={dispatchOpen}
+            className="flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-500/40 transition-colors"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">DISPATCH TO AUTHORITY</span>
+            <span className="sm:hidden">SEND</span>
           </button>
         </div>
       </header>
+      {dispatchOpen && <DispatchToAuthority post={activePost} onClose={() => setDispatchOpen(false)} />}
 
       {/* ======================================================== */}
       {/* 3. MAIN INTERACTIVE EXPERIENCE                           */}

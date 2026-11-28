@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import { InterceptPost } from '../types';
+import type { OfficerProfile } from '../services/accessToken';
 
 /**
  * Sanitizes text for jsPDF standard fonts.
@@ -10,458 +11,442 @@ function sanitizePdfText(str: string): string {
   if (!str) return '';
   return str
     .replace(/₹/g, 'Rs. ')
-    .replace(/\u20B9/g, 'Rs. ')
+    .replace(/₹/g, 'Rs. ')
     .replace(/[“”]/g, '"')
     .replace(/[‘’]/g, "'")
-    .replace(/[\u2013\u2014]/g, '-')
+    .replace(/[–—]/g, '-')
     .replace(/[•·]/g, '-')
     .replace(/[^\x20-\x7E\n]/g, ' ') // replace any remaining non-standard chars
     .replace(/\s+/g, ' ')
     .trim();
 }
 
-export function generateDossierPDF(post: InterceptPost) {
-  const doc = new jsPDF({
-    orientation: 'portrait',
-    unit: 'mm',
-    format: 'a4',
-  });
+/** Server-side check results shown in Part B (from POST /api/dossier/{id}/verify). */
+export interface DossierVerification {
+  match: boolean;
+  checkedAtUtc?: string;
+  recomputed?: string;
+  evidenceChain?: { chained: boolean; recordHashValid?: boolean; chainLinkValid?: boolean; signatureValid?: boolean; reason?: string | null };
+}
 
-  const pageWidth = 210;
-  const pageHeight = 297;
-  const margin = 14;
-  const contentWidth = pageWidth - margin * 2; // 182mm
+export interface DossierPdfOptions {
+  /** Logged-in officer; pre-fills Part A. Blank signature lines are printed when absent. */
+  officer?: OfficerProfile | null;
+  /** Result of a fresh server verification, if one was run. */
+  verification?: DossierVerification | null;
+  /** Risk from the alert builder, if known. */
+  risk?: { level: string; score?: number } | null;
+  /** Station public key from GET /api/pubkey, if fetched. */
+  publicKey?: { keyId: string; publicKey: string } | null;
+  /** Trigger a browser download (default true). */
+  download?: boolean;
+}
 
-  // 1. Sleek High-Contrast Tactical Cyber-Forensic Background
-  doc.setFillColor(10, 14, 22); // #0A0E16
-  doc.rect(0, 0, pageWidth, pageHeight, 'F');
+export interface DossierPdfResult {
+  filename: string;
+  blob: Blob;
+  /** Plain base64 of the PDF bytes (no data: prefix), ready for e-mail dispatch. */
+  base64: string;
+}
 
-  // Outer Precision Tactical Border
-  doc.setDrawColor(0, 229, 255); // Cyan #00E5FF
-  doc.setLineWidth(0.6);
-  doc.rect(8, 8, pageWidth - 16, pageHeight - 16);
+const PAGE_W = 210;
+const PAGE_H = 297;
+const M = 16; // margin
+const CW = PAGE_W - M * 2;
+const FOOTER_RESERVE = 22;
 
-  // Inner Accent Guide Border
-  doc.setDrawColor(30, 48, 70);
-  doc.setLineWidth(0.25);
-  doc.rect(10, 10, pageWidth - 20, pageHeight - 20);
+const INK: [number, number, number] = [20, 24, 32];
+const MUTED: [number, number, number] = [95, 105, 120];
+const RULE: [number, number, number] = [200, 206, 214];
+const NAVY: [number, number, number] = [10, 30, 60];
+const ACCENT: [number, number, number] = [0, 140, 170];
 
-  // 4 Corner Tactical Reticles
-  const drawCornerReticle = (cx: number, cy: number, dx: number, dy: number) => {
-    doc.setDrawColor(0, 229, 255);
-    doc.setLineWidth(0.8);
-    doc.line(cx, cy, cx + dx * 6, cy);
-    doc.line(cx, cy, cx, cy + dy * 6);
+const DISCLAIMER =
+  'Generated as a technical draft to support certification under Section 63, BSA 2023. Final legal admissibility requires physical/digital signature by the authorized officer.';
+
+function istString(iso?: string): string {
+  if (!iso) return 'not recorded';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return sanitizePdfText(iso);
+  return `${d.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false })} IST`;
+}
+
+function utcString(iso?: string): string {
+  if (!iso) return 'not recorded';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? sanitizePdfText(iso) : d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+}
+
+function deviceDescription(): string {
+  if (typeof navigator === 'undefined') return 'not recorded';
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chromium-based browser' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /Mac OS X/.test(ua) ? 'macOS' : /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /Linux/.test(ua) ? 'Linux' : /iPhone|iPad/.test(ua) ? 'iOS' : 'unknown OS';
+  return `${browser} on ${os}; PRAHARI web console (${typeof location !== 'undefined' ? location.host : 'local'})`;
+}
+
+/** Writes the report; returns the jsPDF document. Layout grows onto extra pages as needed. */
+function renderReport(post: InterceptPost, opts: DossierPdfOptions): jsPDF {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const generatedAt = new Date().toISOString();
+  const caseId = `PRH-${post.id.replace(/^post_/, '').toUpperCase()}`;
+  let y = M;
+
+  const setInk = (c: [number, number, number]) => doc.setTextColor(c[0], c[1], c[2]);
+
+  const pageChrome = () => {
+    // top band
+    doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+    doc.rect(0, 0, PAGE_W, 9, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text('PRAHARI // RAJASTHAN POLICE CYBER CELL', M, 6);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`DRAFT - Section 63 BSA 2023 - ${caseId}`, PAGE_W - M, 6, { align: 'right' });
   };
-  drawCornerReticle(10, 10, 1, 1);
-  drawCornerReticle(pageWidth - 10, 10, -1, 1);
-  drawCornerReticle(10, pageHeight - 10, 1, -1);
-  drawCornerReticle(pageWidth - 10, pageHeight - 10, -1, -1);
 
-  // =========================================================================
-  // Header: PRAHARI prototype demonstration report
-  // =========================================================================
-  let y = 17;
+  const newPage = () => {
+    doc.addPage();
+    pageChrome();
+    y = 16;
+  };
 
-  doc.setTextColor(0, 229, 255);
+  const ensure = (h: number) => {
+    if (y + h > PAGE_H - FOOTER_RESERVE) newPage();
+  };
+
+  const heading = (num: string, title: string, sub?: string) => {
+    ensure(16);
+    y += 3;
+    doc.setFillColor(238, 243, 248);
+    doc.rect(M, y - 4.2, CW, sub ? 10.5 : 6.5, 'F');
+    doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+    doc.setLineWidth(0.8);
+    doc.line(M, y - 4.2, M, y + (sub ? 6.3 : 2.3));
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    setInk(NAVY);
+    doc.text(`${num}. ${title}`, M + 3, y);
+    if (sub) {
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(7.5);
+      setInk(MUTED);
+      doc.text(sub, M + 3, y + 4.3);
+      y += 4.3;
+    }
+    y += 6;
+  };
+
+  /** Two-column label/value rows; values wrap. */
+  const kv = (rows: [string, string][], labelW = 46) => {
+    doc.setFontSize(8.5);
+    for (const [label, value] of rows) {
+      const lines = doc.splitTextToSize(sanitizePdfText(value) || '-', CW - labelW - 2) as string[];
+      const h = Math.max(1, lines.length) * 4.1 + 1.2;
+      ensure(h);
+      doc.setFont('helvetica', 'bold');
+      setInk(MUTED);
+      doc.text(label, M + 2, y);
+      doc.setFont('helvetica', 'normal');
+      setInk(INK);
+      doc.text(lines, M + labelW, y);
+      y += h;
+    }
+  };
+
+  const paragraph = (text: string, size = 8.5, style: 'normal' | 'italic' | 'bold' = 'normal', color = INK, mono = false) => {
+    doc.setFont(mono ? 'courier' : 'helvetica', style);
+    doc.setFontSize(size);
+    setInk(color);
+    const lines = doc.splitTextToSize(sanitizePdfText(text), CW - 4) as string[];
+    const lh = size * 0.45;
+    for (const line of lines) {
+      ensure(lh + 0.5);
+      doc.text(line, M + 2, y);
+      y += lh;
+    }
+    y += 1.5;
+  };
+
+  /** A hash or signature in a grey box, broken across lines without splitting on spaces. */
+  const codeBox = (label: string, value: string) => {
+    const chunks = (value || '-').match(/.{1,64}/g) || ['-'];
+    const h = 5 + chunks.length * 3.8;
+    ensure(h + 2);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    setInk(MUTED);
+    doc.text(label, M + 2, y);
+    y += 1.5;
+    doc.setFillColor(245, 247, 250);
+    doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
+    doc.setLineWidth(0.2);
+    doc.rect(M + 2, y, CW - 4, chunks.length * 3.8 + 2, 'FD');
+    doc.setFont('courier', 'normal');
+    doc.setFontSize(7.8);
+    setInk(INK);
+    chunks.forEach((c, i) => doc.text(c, M + 4, y + 3.6 + i * 3.8));
+    y += chunks.length * 3.8 + 5;
+  };
+
+  const signatureBlock = (title: string, fields: [string, string][]) => {
+    ensure(46);
+    doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
+    doc.setLineWidth(0.3);
+    doc.rect(M + 2, y, CW - 4, 42);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8.5);
+    setInk(NAVY);
+    doc.text(title, M + 5, y + 5.5);
+    let fy = y + 12;
+    doc.setFontSize(8);
+    for (const [label, value] of fields) {
+      doc.setFont('helvetica', 'normal');
+      setInk(MUTED);
+      doc.text(`${label}:`, M + 5, fy);
+      if (value) {
+        setInk(INK);
+        doc.setFont('helvetica', 'bold');
+        doc.text(sanitizePdfText(value), M + 40, fy);
+      } else {
+        doc.setDrawColor(150, 150, 150);
+        doc.line(M + 40, fy + 0.8, M + 110, fy + 0.8);
+      }
+      fy += 6;
+    }
+    doc.setDrawColor(120, 120, 120);
+    doc.line(PAGE_W - M - 62, y + 33, PAGE_W - M - 6, y + 33);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    setInk(MUTED);
+    doc.text('Signature (physical or digital) & official seal', PAGE_W - M - 62, y + 37);
+    y += 46;
+  };
+
+  // ------------------------------------------------------------------ title
+  pageChrome();
+  y = 20;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('PRAHARI HACKATHON PROTOTYPE // DEMONSTRATION REPORT', pageWidth / 2, y, { align: 'center' });
-
+  doc.setFontSize(15);
+  setInk(NAVY);
+  doc.text('DRAFT ELECTRONIC EVIDENCE CERTIFICATE & FORENSIC REPORT', M, y);
   y += 6;
-  doc.setTextColor(255, 255, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14.5);
-  doc.text('PRAHARI OSINT FORENSIC EVIDENCE DOSSIER', pageWidth / 2, y, { align: 'center' });
-
-  y += 5;
-  doc.setTextColor(244, 63, 94); // Rose red #F43F5E
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8);
-  doc.text('CONFIDENTIAL // LAW ENFORCEMENT HANDLING // PROTOTYPE RECORD, NOT A LEGAL CERTIFICATE', pageWidth / 2, y, { align: 'center' });
-
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  setInk(MUTED);
+  doc.text('Prepared in the format of the Schedule to Section 63, Bharatiya Sakshya Adhiniyam, 2023', M, y);
+  y += 4.4;
+  doc.text('(erstwhile Section 65B, Indian Evidence Act, 1872)', M, y);
+  y += 3;
+  doc.setDrawColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+  doc.setLineWidth(0.5);
+  doc.line(M, y, PAGE_W - M, y);
   y += 4;
-  doc.setDrawColor(0, 229, 255);
-  doc.setLineWidth(0.4);
-  doc.line(margin, y, margin + contentWidth, y);
+  if (post.sourceType && /SYNTHETIC|DEMO/i.test(post.sourceType)) {
+    paragraph('NOTE: This record is SYNTHETIC DEMONSTRATION DATA and must not be used as evidence.', 8.5, 'bold', [180, 30, 40]);
+  }
 
-  // =========================================================================
-  // Prototype source and digest limitations
-  // =========================================================================
-  y += 4;
-  const certBoxY = y;
-  const certBoxHeight = 22;
+  // ------------------------------------------------------------------ 1. header & case metadata
+  const captured = post.capturedAtUtc || post.timestamp;
+  const riskLine = opts.risk
+    ? `${opts.risk.level}${opts.risk.score !== undefined ? ` (score ${opts.risk.score})` : ''}`
+    : `Not scored in this view; classifier confidence ${Math.round((post.confidence || 0) * 100)}%`;
+  heading('1', 'CASE METADATA');
+  kv([
+    ['Case / record ID', `${caseId}  (post ${post.id})`],
+    ['Capture time (UTC)', utcString(captured)],
+    ['Capture time (IST)', istString(captured)],
+    ['Source platform', post.platform || 'UNKNOWN'],
+    ['Channel / account', post.channel],
+    ['Source type', post.sourceType || 'unknown'],
+    ['Source timestamp', post.sourceTimestamp ? utcString(post.sourceTimestamp) : 'not provided by source'],
+    ['Direction', (post.direction || 'UNKNOWN').replace('_', ' ')],
+    ['Categories', (post.categories || []).join(', ') || 'unclassified'],
+    ['Risk', riskLine],
+    ['Assigned district', `${post.districtName || post.districtId} (Rajasthan)`],
+    ['Report generated', `${utcString(generatedAt)} / ${istString(generatedAt)}`],
+  ]);
 
-  doc.setFillColor(15, 23, 38);
-  doc.roundedRect(margin, certBoxY, contentWidth, certBoxHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(0, 229, 255);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, certBoxY, contentWidth, certBoxHeight, 1.5, 1.5, 'D');
+  // ------------------------------------------------------------------ 2. Part A
+  const o = opts.officer && !opts.officer.isServiceAccount ? opts.officer : null;
+  heading('2', 'SCHEDULE PART A - DECLARATION BY OFFICER-IN-CHARGE', 'Draft for signature. To be completed and signed by the officer who produced the electronic record.');
+  kv([
+    ['Name', o ? o.fullName : '______________________________'],
+    ['Rank', o ? o.rank : '______________________________'],
+    ['Badge / belt number', o ? o.badgeNumber : '______________________________'],
+    ['Police station / unit', o ? `${o.policeStation}, ${o.district}` : '______________________________'],
+    ['Device / terminal', deviceDescription()],
+  ]);
+  paragraph(
+    `I, the officer named above, state that the electronic record described in this report (record ${post.id}, captured ${utcString(captured)}) ` +
+      'was produced by the computer/device identified above, which was in regular and lawful use by me for cyber-crime OSINT monitoring during that period. ' +
+      'The content was obtained from a publicly accessible online source or from material lawfully provided to the police; no password, access control or technical protection was bypassed and no unlawful access was made. ' +
+      'To the best of my knowledge the device was operating properly during the capture, and the record reproduced in Section 3 is an accurate copy of the content as captured. ' +
+      'The SHA-256 hash value stated in Part B identifies this record.',
+    8.3,
+  );
+  signatureBlock('Officer-in-Charge (Part A)', [
+    ['Name & rank', o ? `${o.rank} ${o.fullName}` : ''],
+    ['Badge number', o ? o.badgeNumber : ''],
+    ['Date & place', ''],
+  ]);
 
-  // Left status pill
-  doc.setFillColor(0, 229, 255);
-  doc.rect(margin, certBoxY, 2, certBoxHeight, 'F');
+  // ------------------------------------------------------------------ 3. exhibit & identifiers
+  heading('3', 'EXHIBIT - CAPTURED CONTENT & EXTRACTED IDENTIFIERS');
+  paragraph('Verbatim raw text (characters outside the PDF font are shown as spaces; the hash in Part B is over the original UTF-8 text):', 7.5, 'italic', MUTED);
+  paragraph(post.rawText || '', 8.5, 'normal', INK, true);
+  kv([['Matched keywords / slang', (post.matchedSlang || []).join(', ') || 'none']], 46);
 
-  doc.setTextColor(0, 229, 255);
+  const ents = post.entities || { phones: [], upis: [], handles: [], wallets: [], bankAccounts: [] };
+  const idRows: [string, string][] = [];
+  ents.phones.forEach((v) => idRows.push(['Phone', v]));
+  ents.upis.forEach((v) => idRows.push(['UPI ID', v]));
+  ents.bankAccounts.forEach((v) => idRows.push(['Bank account', v]));
+  (ents.ifscCodes || []).forEach((v) => idRows.push(['IFSC', v]));
+  ents.wallets.forEach((v) => idRows.push(['Crypto wallet', v]));
+  ents.handles.forEach((v) => idRows.push(['Telegram / social handle', v]));
+
+  ensure(12);
+  doc.setFillColor(NAVY[0], NAVY[1], NAVY[2]);
+  doc.rect(M + 2, y - 3.6, CW - 4, 5.4, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.8);
-  doc.text('EVIDENCE RECORD // SHA-256 CONTENT DIGEST // NOT A LEGAL CERTIFICATE', margin + 5, certBoxY + 5.5);
-
-  doc.setTextColor(203, 213, 225); // Slate 300
+  doc.setTextColor(255, 255, 255);
+  doc.text('#', M + 4, y);
+  doc.text('TYPE', M + 12, y);
+  doc.text('IDENTIFIER (as extracted)', M + 62, y);
+  y += 5;
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.8);
-  const certStatement =
-    `Source label: ${post.sourceType || 'DEMO / UNKNOWN'}. The SHA-256 value below is computed over the UTF-8 bytes of the displayed raw text. This digest can help detect later text changes; it does not authenticate the source, prove collection time, establish chain of custody, or certify admissibility. This prototype report is not a Section 65B / Section 63 certificate.`;
-  const wrappedCert = doc.splitTextToSize(certStatement, contentWidth - 10);
-  doc.text(wrappedCert, margin + 5, certBoxY + 10);
+  doc.setFontSize(8.3);
+  if (idRows.length === 0) {
+    setInk(MUTED);
+    doc.text('No identifiers extracted.', M + 12, y);
+    y += 5;
+  }
+  idRows.forEach(([type, value], i) => {
+    ensure(5.5);
+    if (i % 2 === 0) {
+      doc.setFillColor(245, 247, 250);
+      doc.rect(M + 2, y - 3.6, CW - 4, 5.2, 'F');
+    }
+    setInk(INK);
+    doc.text(String(i + 1), M + 4, y);
+    doc.text(type, M + 12, y);
+    doc.setFont('courier', 'normal');
+    doc.text(sanitizePdfText(value), M + 62, y);
+    doc.setFont('helvetica', 'normal');
+    y += 5.2;
+  });
+  y += 2;
 
-  y += certBoxHeight + 5;
-
-  // =========================================================================
-  // 01 // CASE TELEMETRY & INCIDENT DETAILS (Grid Table)
-  // =========================================================================
-  doc.setTextColor(0, 229, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('01 // CASE TELEMETRY & INCIDENT DETAILS', margin, y);
-
-  y += 3.5;
-  const tableY = y;
-  const tableHeight = 36;
-
-  doc.setFillColor(13, 20, 32);
-  doc.roundedRect(margin, tableY, contentWidth, tableHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(38, 54, 76);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, tableY, contentWidth, tableHeight, 1.5, 1.5, 'D');
-
-  // Subtle vertical column divider
-  const midX = margin + contentWidth / 2;
-  doc.setDrawColor(26, 38, 54);
-  doc.setLineWidth(0.2);
-  doc.line(midX, tableY, midX, tableY + tableHeight);
-
-  // Horizontal row dividers
-  const rowH = 9;
-  for (let i = 1; i < 4; i++) {
-    doc.line(margin, tableY + i * rowH, margin + contentWidth, tableY + i * rowH);
+  // ------------------------------------------------------------------ 4. Part B
+  const chain = post.evidenceChain;
+  const v = opts.verification;
+  heading('4', 'SCHEDULE PART B - CRYPTOGRAPHIC INTEGRITY & TECHNICAL VERIFICATION', 'To be completed and signed by the person in charge of the computer/device and the technical / forensic expert.');
+  kv([
+    ['Hash algorithm', 'SHA-256 (FIPS 180-4)'],
+    ['Hash scope', post.sha256Scope || 'UTF-8 bytes of rawText'],
+  ]);
+  codeBox('CONTENT SHA-256 DIGEST', post.sha256);
+  if (chain) {
+    kv([
+      ['Evidence chain entry', `#${chain.sequence}  (created ${utcString(chain.createdAt)})`],
+      ['Link scheme', chain.linkScheme || 'sha256(sequence|prevHash|recordSha256|createdAt)'],
+      ['Signing key ID', chain.stationSignature.keyId],
+      ['Signature algorithm', `${chain.stationSignature.algorithm} over ${chain.stationSignature.canonicalization}`],
+    ]);
+    codeBox('STORED RECORD SHA-256 (recordSha256)', chain.recordSha256);
+    codeBox('PREVIOUS LINK HASH (prevHash)', chain.prevHash);
+    codeBox('THIS LINK HASH (chainHash)', chain.chainHash);
+    codeBox('ED25519 STATION SIGNATURE (base64)', chain.stationSignature.signature);
+    if (opts.publicKey) codeBox(`STATION PUBLIC KEY ${opts.publicKey.keyId} (base64)`, opts.publicKey.publicKey);
+    paragraph(
+      'Verification: obtain the station public key from GET /api/pubkey (record it independently), rebuild the canonical JSON of the signed fields ' +
+        `(${chain.stationSignature.signedFields.join(', ')}) and verify the Ed25519 signature. GET /api/chain/verify re-checks the whole chain. ` +
+        (chain.rfc3161Timestamp?.note || 'Trusted timestamping (RFC 3161) is not implemented; the capture time is the server clock.'),
+      7.6, 'normal', MUTED,
+    );
+  } else {
+    paragraph('This record has no evidence-chain entry (captured before the chain existed, or a local sample record). Only the content digest applies.', 8, 'italic', MUTED);
   }
 
-  // Row coordinate helpers
-  const col1LabelX = margin + 4;
-  const col1ValX = margin + 46;
-  const col2LabelX = midX + 4;
-  const col2ValX = midX + 44;
+  let status: string;
+  if (!v) status = 'NOT CHECKED at report time (backend not reachable or check not requested)';
+  else {
+    const c = v.evidenceChain;
+    const chainPart = !c ? '' : !c.chained ? '; NOT CHAINED' : c.recordHashValid && c.chainLinkValid && c.signatureValid ? '; chain link & Ed25519 signature VERIFIED' : `; CHAIN CHECK FAILED${c.reason ? ` (${c.reason})` : ''}`;
+    status = `${v.match ? 'MATCH - stored text still hashes to the recorded digest' : 'MISMATCH - stored text no longer matches'}${chainPart}${v.checkedAtUtc ? ` (checked ${utcString(v.checkedAtUtc)})` : ''}`;
+  }
+  kv([['Server verification', status]]);
 
-  const col1ValMaxW = midX - col1ValX - 2; // ~43mm
-  const col2ValMaxW = margin + contentWidth - col2ValX - 4; // ~43mm
+  signatureBlock('Person in charge of the computer / device (Part B)', [
+    ['Name & designation', ''],
+    ['Device / system', 'PRAHARI OSINT server (SQLite evidence store)'],
+    ['Date & place', ''],
+  ]);
+  signatureBlock('Technical / forensic expert (Part B)', [
+    ['Name & designation', ''],
+    ['Organisation', ''],
+    ['Date & place', ''],
+  ]);
 
-  doc.setFontSize(7.5);
+  // ------------------------------------------------------------------ 5. legal footer
+  heading('5', 'LEGAL NOTE');
+  paragraph(DISCLAIMER, 8.5, 'bold', NAVY);
+  paragraph(
+    'This document is produced by a hackathon prototype. The SHA-256 digest and Ed25519 signature show that the record has not changed since capture and that it was produced by this server; they do not identify the officer or prove the time of capture. Have the police legal cell review before any use in proceedings.',
+    7.6, 'normal', MUTED,
+  );
 
-  // Row 1
-  let rY = tableY + 5.8;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184); // Slate 400
-  doc.text('CASE DOSSIER ID:', col1LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(248, 250, 252);
-  doc.text(`INV-RAJ-2026-${post.id.toUpperCase()}`, col1ValX, rY);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('TARGET CHANNEL:', col2LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(0, 229, 255);
-  doc.text(doc.splitTextToSize(sanitizePdfText(post.channel), col2ValMaxW), col2ValX, rY);
-
-  // Row 2
-  rY += rowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('TIMESTAMP (UTC):', col1LabelX, rY);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(248, 250, 252);
-  doc.text(sanitizePdfText(post.timestamp), col1ValX, rY);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('ESTIMATED REACH:', col2LabelX, rY);
-  doc.setFont('helvetica', 'normal');
-  doc.setTextColor(248, 250, 252);
-  doc.text(sanitizePdfText(post.channelSubscribers || 'Public Telegram Broadcast'), col2ValX, rY);
-
-  // Row 3
-  rY += rowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('CRIME VERTICAL:', col1LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(244, 63, 94);
-  doc.text(`[${post.categories.length ? post.categories.join(' / ') : 'UNCLASSIFIED'}]`, col1ValX, rY);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('RULE MATCH SCORE:', col2LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(16, 185, 129); // Emerald
-  doc.text(`${(post.confidence * 100).toFixed(0)}% ALGORITHM MATCH`, col2ValX, rY);
-
-  // Row 4
-  rY += rowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('DISTRICT NEXUS:', col1LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(0, 229, 255);
-  doc.text(`${sanitizePdfText(post.districtName).toUpperCase()} (RAJASTHAN)`, col1ValX, rY);
-
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('INGESTION STATUS:', col2LabelX, rY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(245, 158, 11); // Amber
-  doc.text(`${post.status.toUpperCase()} // DIGEST RECORDED`, col2ValX, rY);
-
-  y += tableHeight + 5;
-
-  // =========================================================================
-  // 02 // FORENSIC INTEGRITY SEAL (SHA-256 HASH)
-  // =========================================================================
-  doc.setTextColor(0, 229, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('02 // FORENSIC INTEGRITY SEAL (SHA-256 CRYPTOGRAPHIC HASH)', margin, y);
-
-  y += 3.5;
-  const hashBoxY = y;
-  const hashBoxHeight = 18;
-
-  doc.setFillColor(13, 20, 32);
-  doc.roundedRect(margin, hashBoxY, contentWidth, hashBoxHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(0, 229, 255);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, hashBoxY, contentWidth, hashBoxHeight, 1.5, 1.5, 'D');
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7);
-  doc.setTextColor(16, 185, 129);
-  doc.text('SHA-256 CONTENT DIGEST (UTF-8 BYTES OF RAW TEXT):', margin + 4, hashBoxY + 5.5);
-
-  // Monospace SHA-256 box inside
-  doc.setFillColor(8, 12, 19);
-  doc.roundedRect(margin + 4, hashBoxY + 7.5, contentWidth - 8, 7.5, 1, 1, 'F');
-  doc.setDrawColor(30, 48, 70);
-  doc.roundedRect(margin + 4, hashBoxY + 7.5, contentWidth - 8, 7.5, 1, 1, 'D');
-
-  doc.setFont('courier', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(0, 229, 255);
-  doc.text(post.sha256, margin + 7, hashBoxY + 12.5);
-
-  y += hashBoxHeight + 5;
-
-  // =========================================================================
-  // 03 // RAW INTERCEPTED SIGNAL TRANSCRIPT (Dynamic Height, No Overflow)
-  // =========================================================================
-  doc.setTextColor(0, 229, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('03 // RAW INTERCEPTED SIGNAL TRANSCRIPT', margin, y);
-
-  y += 3.5;
-  const transcriptBoxY = y;
-  const cleanRaw = sanitizePdfText(post.rawText);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  const maxTranscriptW = contentWidth - 10;
-  const rawLines = doc.splitTextToSize(`"${cleanRaw}"`, maxTranscriptW);
-
-  // Dynamic box height: 8mm top/bottom padding + line count * 4.6mm
-  const transcriptBoxHeight = Math.max(22, 10 + rawLines.length * 4.6);
-
-  doc.setFillColor(15, 23, 38);
-  doc.roundedRect(margin, transcriptBoxY, contentWidth, transcriptBoxHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(51, 65, 85);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, transcriptBoxY, contentWidth, transcriptBoxHeight, 1.5, 1.5, 'D');
-
-  // Left red bar denoting authentic evidence capture
-  doc.setFillColor(244, 63, 94);
-  doc.rect(margin, transcriptBoxY, 2, transcriptBoxHeight, 'F');
-
-  doc.setTextColor(248, 250, 252);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text(rawLines, margin + 5, transcriptBoxY + 7);
-
-  y += transcriptBoxHeight + 5;
-
-  // =========================================================================
-  // 04 // EXTRACTED ACTIONABLE ENTITIES & SLANG TRIGGERS
-  // =========================================================================
-  doc.setTextColor(0, 229, 255);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
-  doc.text('04 // EXTRACTED ACTIONABLE ENTITIES & SLANG TRIGGERS', margin, y);
-
-  y += 3.5;
-  const entityBoxY = y;
-  const entityBoxHeight = 34;
-
-  doc.setFillColor(13, 20, 32);
-  doc.roundedRect(margin, entityBoxY, contentWidth, entityBoxHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(38, 54, 76);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, entityBoxY, contentWidth, entityBoxHeight, 1.5, 1.5, 'D');
-
-  const entRowH = 8.5;
-  const entLabelX = margin + 4;
-  const entValX = margin + 48;
-  const entValMaxW = contentWidth - 52;
-
-  // Row horizontal dividers
-  for (let i = 1; i < 4; i++) {
-    doc.setDrawColor(26, 38, 54);
+  // page numbers + footer disclaimer on every page
+  const pages = doc.getNumberOfPages();
+  for (let i = 1; i <= pages; i++) {
+    doc.setPage(i);
+    doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
     doc.setLineWidth(0.2);
-    doc.line(margin, entityBoxY + i * entRowH, margin + contentWidth, entityBoxY + i * entRowH);
+    doc.line(M, PAGE_H - 15, PAGE_W - M, PAGE_H - 15);
+    doc.setFont('helvetica', 'italic');
+    doc.setFontSize(6.6);
+    setInk(MUTED);
+    doc.text(doc.splitTextToSize(DISCLAIMER, CW - 22) as string[], M, PAGE_H - 11.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Page ${i} of ${pages}`, PAGE_W - M, PAGE_H - 11.5, { align: 'right' });
   }
+  return doc;
+}
 
-  doc.setFontSize(7.5);
+function arrayBufferToBase64(buf: ArrayBuffer): string {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return btoa(binary);
+}
 
-  // Extracted UPIs
-  let eY = entityBoxY + 5.5;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('EXTRACTED UPIs:', entLabelX, eY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(0, 229, 255);
-  const upiText = post.entities.upis.length ? post.entities.upis.join(', ') : 'None detected';
-  doc.text(doc.splitTextToSize(sanitizePdfText(upiText), entValMaxW), entValX, eY);
+/** Builds the Section 63 draft report in memory (no download): Blob + base64 for e-mail dispatch. */
+export function buildDossierPDF(post: InterceptPost, options: DossierPdfOptions = {}): DossierPdfResult {
+  const doc = renderReport(post, options);
+  const buf = doc.output('arraybuffer');
+  const filename = `PRAHARI_Section63_Draft_${post.id}.pdf`;
+  return { filename, blob: new Blob([buf], { type: 'application/pdf' }), base64: arrayBufferToBase64(buf) };
+}
 
-  // Phone Numbers
-  eY += entRowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('PHONE / WHATSAPP:', entLabelX, eY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(245, 158, 11);
-  const phoneText = post.entities.phones.length ? post.entities.phones.join(', ') : 'None detected';
-  doc.text(doc.splitTextToSize(sanitizePdfText(phoneText), entValMaxW), entValX, eY);
-
-  // Telegram Handles
-  eY += entRowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('TELEGRAM HANDLES:', entLabelX, eY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(16, 185, 129);
-  const handleText = post.entities.handles.length ? post.entities.handles.join(', ') : 'None detected';
-  doc.text(doc.splitTextToSize(sanitizePdfText(handleText), entValMaxW), entValX, eY);
-
-  // Matched Slang Tokens (Guaranteed Wrap!)
-  eY += entRowH;
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(148, 163, 184);
-  doc.text('MATCHED SLANG TOKENS:', entLabelX, eY);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(244, 63, 94);
-  const slangText = post.matchedSlang.length ? post.matchedSlang.join(', ') : 'None detected';
-  const wrappedSlang = doc.splitTextToSize(sanitizePdfText(slangText), entValMaxW);
-  doc.text(wrappedSlang[0] || 'None detected', entValX, eY);
-
-  y += entityBoxHeight + 6;
-
-  // =========================================================================
-  // 05 // SYSTEM WITNESS & INVESTIGATING OFFICER (I.O.) LEGAL ENDORSEMENT
-  // =========================================================================
-  const footerBoxY = y;
-  const footerBoxHeight = 36;
-
-  // Outer footer container
-  doc.setFillColor(11, 17, 28);
-  doc.roundedRect(margin, footerBoxY, contentWidth, footerBoxHeight, 1.5, 1.5, 'F');
-  doc.setDrawColor(38, 54, 76);
-  doc.setLineWidth(0.25);
-  doc.roundedRect(margin, footerBoxY, contentWidth, footerBoxHeight, 1.5, 1.5, 'D');
-
-  // Left Column: Automated Cryptographic Witness
-  const footerLeftW = contentWidth * 0.52; // ~94mm
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(0, 229, 255);
-  doc.text('PROTOTYPE RECORD // CONTENT DIGEST ONLY', margin + 4, footerBoxY + 5.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.5);
-  doc.setTextColor(148, 163, 184);
-  doc.text(`SOURCE: ${sanitizePdfText(post.sourceType || 'DEMO / UNKNOWN')}${post.platform && post.platform !== 'UNKNOWN' ? ' // ' + sanitizePdfText(post.platform) : ''}${post.direction && post.direction !== 'UNKNOWN' ? ' // ' + sanitizePdfText(post.direction.replace('_', ' ')) : ''}`, margin + 4, footerBoxY + 10.5);
-  doc.text('HASH: SHA-256 OF UTF-8 RAW TEXT ONLY', margin + 4, footerBoxY + 15);
-  doc.text(`CAPTURED BY THIS DEMO: ${sanitizePdfText(post.capturedAt || 'unknown')}`, margin + 4, footerBoxY + 19.5);
-  doc.text('NO AUTHENTICITY OR CUSTODY ATTESTATION', margin + 4, footerBoxY + 24);
-
-  // Status Badge
-  doc.setFillColor(16, 185, 129, 0.15);
-  doc.roundedRect(margin + 4, footerBoxY + 27, 86, 6, 1, 1, 'F');
-  doc.setDrawColor(16, 185, 129);
-  doc.setLineWidth(0.2);
-  doc.roundedRect(margin + 4, footerBoxY + 27, 86, 6, 1, 1, 'D');
-  doc.setTextColor(16, 185, 129);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6);
-  doc.text('CONTENT DIGEST PRESENT // SOURCE NOT VERIFIED', margin + 7, footerBoxY + 31.2);
-
-  // Vertical divider between Attestation and Officer Endorsement
-  const stampDividerX = margin + footerLeftW;
-  doc.setDrawColor(38, 54, 76);
-  doc.setLineWidth(0.25);
-  doc.line(stampDividerX, footerBoxY, stampDividerX, footerBoxY + footerBoxHeight);
-
-  // Right Column: Investigating Officer (I.O.) Endorsement Block
-  const ioBoxX = stampDividerX + 4;
-  const ioRightW = contentWidth - footerLeftW - 8;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.setTextColor(244, 63, 94); // Rose red
-  doc.text('INVESTIGATING OFFICER (I.O.) ENDORSEMENT', ioBoxX, footerBoxY + 5.5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.5);
-  doc.setTextColor(148, 163, 184);
-  doc.text('OFFICER NAME: _________________________________', ioBoxX, footerBoxY + 10.5);
-  doc.text('RANK / PPO NO.: ________________________________', ioBoxX, footerBoxY + 15);
-  doc.text('POLICE STATION: State Cyber Crime Cell, Jaipur', ioBoxX, footerBoxY + 19.5);
-
-  // Optional reviewer signature area
-  const sigBoxY = footerBoxY + 22.5;
-  const sigBoxH = 10.5;
-  doc.setFillColor(8, 13, 20);
-  doc.roundedRect(ioBoxX, sigBoxY, ioRightW, sigBoxH, 1, 1, 'F');
-  doc.setDrawColor(244, 63, 94);
-  doc.setLineWidth(0.2);
-  doc.setLineDashPattern([1.5, 1.5], 0);
-  doc.roundedRect(ioBoxX, sigBoxY, ioRightW, sigBoxH, 1, 1, 'D');
-  doc.setLineDashPattern([], 0); // reset dash
-
-  doc.setTextColor(244, 63, 94);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.5);
-  doc.text('[ OPTIONAL REVIEWER SIGNATURE ]', ioBoxX + ioRightW / 2, sigBoxY + 4.5, { align: 'center' });
-
-  doc.setTextColor(100, 116, 139); // Slate 500
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5);
-  doc.text('Optional reviewer signature (not a statutory certificate)', ioBoxX + ioRightW / 2, sigBoxY + 8, { align: 'center' });
-
-  // Bottom Security Watermark Strip
-  doc.setFont('courier', 'normal');
-  doc.setFontSize(5.8);
-  doc.setTextColor(71, 85, 105);
-  const bottomMeta = `PRAHARI PROTOTYPE // CASE: ${post.id.toUpperCase()} // DISTRICT: ${post.districtName.toUpperCase()} // TEXT HASH: ${post.sha256.slice(0, 16)}... // NOT A LEGAL CERTIFICATE`;
-  doc.text(bottomMeta, pageWidth / 2, pageHeight - 11, { align: 'center' });
-
-  // Save the cleanly generated PDF
-  const filename = `PRAHARI_EVIDENCE_${post.id.toUpperCase()}_${post.districtName.toUpperCase()}.pdf`;
-  doc.save(filename);
+/**
+ * Generates the Section 63 BSA 2023 draft evidence report. Downloads it by default and also returns
+ * the Blob and base64 so the same file can be attached to an authority dispatch.
+ */
+export function generateDossierPDF(post: InterceptPost, options: DossierPdfOptions = {}): DossierPdfResult {
+  const result = buildDossierPDF(post, options);
+  if (options.download !== false) {
+    const url = URL.createObjectURL(result.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = result.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  return result;
 }
