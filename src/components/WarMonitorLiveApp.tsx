@@ -33,6 +33,7 @@ import { LiveInterceptFeed } from './LiveInterceptFeed';
 import { ForensicDossier } from './ForensicDossier';
 import { AlertsPanel } from './AlertsPanel';
 import { WatchlistPage } from './WatchlistPage';
+import { HighConfidenceAlertPopup, reportNewIntercept } from './HighConfidenceAlertPopup';
 import { OfficerBadge } from './OfficerBadge';
 import { EntityGraph } from './EntityGraph';
 import { VerifyHashInline } from './VerifyHashInline';
@@ -129,6 +130,7 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
   const registerPost = (post: InterceptPost, focus = false) => {
     if (countedIds.current.has(post.id)) return;
     countedIds.current.add(post.id);
+    reportNewIntercept(post); // side pop-up when confidence > 85% (deduplicated there too)
     if (!districtIdsRef.current.has(post.districtId)) {
       setUnlocatedCount((c) => c + 1);
       return;
@@ -325,6 +327,19 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
 
   return (
     <div className="h-screen w-screen bg-[#070A10] text-slate-100 flex flex-col overflow-hidden font-sans select-none relative">
+      {/* High-confidence (> 85%) side alerts, visible on every tab; the wrapper never blocks clicks */}
+      <HighConfidenceAlertPopup
+        onOpenDossier={(post) => {
+          setSelectedPost(post);
+          setActiveNavTab('DOSSIER');
+        }}
+        onViewMap={(post) => {
+          const dist = districts.find((d) => d.id === post.districtId);
+          if (dist) setSelectedDistrict(dist);
+          setSelectedPost(post);
+          setActiveNavTab('COMMAND');
+        }}
+      />
       {/* ======================================================== */}
       {/* 1. PALANTIR / LINEAR 52PX SINGLE-ROW GLASS TOP COMMAND BAR */}
       {/* ======================================================== */}

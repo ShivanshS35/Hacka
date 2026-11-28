@@ -114,3 +114,9 @@
 @media (prefers-reduced-motion: reduce) {
   .team-card { transition: opacity 150ms ease !important; transform: none !important; }
 }
+
+/* High-confidence alert pop-up: time left before auto-dismiss */
+@keyframes prahari-alert-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
