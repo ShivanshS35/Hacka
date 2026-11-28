@@ -13,6 +13,7 @@ The collector only reads public channels and groups. It never joins, posts or me
 import asyncio
 import getpass
 import re
+import subprocess
 
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -34,8 +35,15 @@ async def main() -> None:
         await client.start()   # prompts for phone number, login code and 2FA password if set
         me = await client.get_me()
         print(f"\nLogged in as {me.first_name or ''} (@{me.username or 'no username'}).")
+        session = client.session.save()
         print("\nTELEGRAM_SESSION (keep it secret; paste it into Render, never into git):\n")
-        print(client.session.save())
+        print(session)
+        # On macOS also put it on the clipboard, so it can be pasted into Render with Cmd+V in one piece.
+        try:
+            subprocess.run(["pbcopy"], input=session.encode(), check=True)
+            print(f"\nCopied to your clipboard ({len(session)} characters). In Render, paste it as the value of TELEGRAM_SESSION.")
+        except (OSError, subprocess.CalledProcessError):
+            print("\nSelect the whole line above and copy it.")
 
 
 if __name__ == "__main__":
