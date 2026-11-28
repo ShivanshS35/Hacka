@@ -439,6 +439,16 @@ export const prahariApi = {
     }
   },
 
+  /** One stored post (dossier record). Null when missing or offline. */
+  async getPost(postId: string): Promise<InterceptPost | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/dossier/${encodeURIComponent(postId)}`);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
   /** Station Ed25519 public key (public endpoint). Null when the backend is unreachable. */
   async getPublicKey(): Promise<{ keyId: string; publicKey: string; algorithm: string } | null> {
     try {
