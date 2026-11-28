@@ -40,6 +40,83 @@ export interface DispatchResult {
   message: string;
 }
 
+export type WatchStatus = 'ACTIVE' | 'CANDIDATE' | 'PAUSED' | 'REMOVED' | 'UNREACHABLE';
+
+export interface WatchChannel {
+  /** "@username", or the display name for channels without one. */
+  handle: string;
+  /** Stable id used in API paths. */
+  key: string;
+  displayName: string | null;
+  hasUsername: boolean;
+  /** The server reads this channel's public preview on a schedule. */
+  live: boolean;
+  status: WatchStatus;
+  source: 'DATASET' | 'LIVE' | 'MANUAL' | 'DISCOVERED';
+  depth: number;
+  discoveredFrom: string | null;
+  discoveredPostId: string | null;
+  reason: string | null;
+  addedBy: string | null;
+  addedAt: string;
+  lastScannedAt: string | null;
+  lastResult: string | null;
+  postsSeen: number;
+  flaggedSeen: number;
+  url: string | null;
+}
+
+export interface WatchlistResponse {
+  channels: WatchChannel[];
+  links: { from: string; to: string; kind: 'TME_LINK' | 'HANDLE' | 'FORWARDED_FROM'; posts: number; flaggedPosts: number }[];
+  counts: Record<WatchStatus | 'LIVE', number>;
+  limits: { maxDepth: number; maxChannels: number; intervalMinutes: number };
+  scanner: { backgroundScanner: boolean; intervalMinutes: number; busy: boolean; lastCycle: { finishedAt: string; channels: number; newPosts: number } | null };
+}
+
+export type KeywordStrength = 'ALWAYS' | 'STRONG' | 'WEAK';
+
+export interface CustomKeyword {
+  id: number;
+  term: string;
+  category: CrimeCategory;
+  strength: KeywordStrength;
+  note: string | null;
+  source: 'OFFICER' | 'SUGGESTION';
+  addedBy: string;
+  addedAt: string;
+  active: boolean;
+  removedBy: string | null;
+  removedAt: string | null;
+}
+
+export interface RetroHunt {
+  term: string;
+  matches: number;
+  previouslyUnflagged: number;
+  sample: { postId: string; channel: string; flagged: boolean; categories: string[]; excerpt: string }[];
+  note: string;
+}
+
+export interface KeywordSuggestions {
+  suggestions: { term: string; suggestedCategory: CrimeCategory | null; flaggedPosts: number; normalPosts: number; channels: number; missedPosts: number; score: number; why: string }[];
+  missedPosts: { postId: string; channel: string; sharedIdentifiers: string[]; excerpt: string }[];
+  stats: { flaggedPosts: number; normalPosts: number; missedPosts: number };
+  note: string;
+}
+
+/** Turns a non-OK response into the server's message (FastAPI `detail`). */
+async function errorText(res: Response, fallback: string): Promise<string> {
+  try {
+    const err = await res.json();
+    if (typeof err.detail === 'string') return err.detail;
+    if (Array.isArray(err.detail) && err.detail[0]?.msg) return String(err.detail[0].msg);
+  } catch {
+    /* no JSON body */
+  }
+  return `${fallback} (${res.status})`;
+}
+
 export interface ChannelScanPayload {
   channel: string;
   limit?: number;
@@ -369,6 +446,128 @@ export const prahariApi = {
       return { ok: false, error };
     } catch {
       return { ok: false, offline: true, error: 'Backend not reachable' };
+    }
+  },
+
+  /** Channel watchlist with discovery trail and scanner status. Null when offline. */
+  async getWatchlist(): Promise<WatchlistResponse | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist`);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async addWatchChannel(handle: string, reason: string): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ handle, reason }),
+      });
+      return res.ok ? { ok: true } : { ok: false, error: await errorText(res, 'Could not add channel') };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  async setWatchLive(key: string, live: boolean): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(key)}/live`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ live }),
+      });
+      return res.ok ? { ok: true } : { ok: false, error: await errorText(res, 'Could not change live reading') };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  async setWatchStatus(key: string, status: 'ACTIVE' | 'PAUSED' | 'REMOVED'): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(key)}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      return res.ok ? { ok: true } : { ok: false, error: await errorText(res, 'Could not change status') };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  /** Scan one channel now (waits), or start a background scan of all due channels when `handle` is omitted. */
+  async scanWatchlist(handle?: string): Promise<{ ok: boolean; message?: string; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(handle ? { handle } : {}),
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!res.ok) return { ok: false, error: await errorText(res, 'Scan failed') };
+      const body = await res.json();
+      if (body.started) return { ok: true, message: body.message };
+      const r = body.results?.[0];
+      return { ok: true, message: r ? (r.error ? `Could not read ${r.handle}: ${r.error}` : `${r.handle}: ${r.new} new, ${r.duplicates} already stored`) : 'Done' };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  async getKeywords(): Promise<{ keywords: CustomKeyword[]; categories: CrimeCategory[]; strengths: Record<KeywordStrength, string> } | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/keywords`);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async addKeyword(payload: { term: string; category: string; strength: KeywordStrength; note?: string; source?: 'OFFICER' | 'SUGGESTION' }): Promise<{ ok: boolean; keyword?: CustomKeyword; retroHunt?: RetroHunt; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/keywords`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) return { ok: false, error: await errorText(res, 'Could not add keyword') };
+      return { ok: true, ...(await res.json()) };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  async removeKeyword(id: number): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/keywords/${id}`, { method: 'DELETE' });
+      return res.ok ? { ok: true } : { ok: false, error: await errorText(res, 'Could not remove keyword') };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
+  async getKeywordSuggestions(): Promise<KeywordSuggestions | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/keywords/suggestions?limit=25`);
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
+  async dismissKeywordSuggestion(term: string): Promise<boolean> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/keywords/suggestions/dismiss`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ term }),
+      });
+      return res.ok;
+    } catch {
+      return false;
     }
   },
 

@@ -26,11 +26,13 @@ import {
   FileText,
   Activity,
   BellRing,
+  Radar,
 } from 'lucide-react';
 import { RajasthanMap } from './RajasthanMap';
 import { LiveInterceptFeed } from './LiveInterceptFeed';
 import { ForensicDossier } from './ForensicDossier';
 import { AlertsPanel } from './AlertsPanel';
+import { WatchlistPage } from './WatchlistPage';
 import { OfficerBadge } from './OfficerBadge';
 import { EntityGraph } from './EntityGraph';
 import { VerifyHashInline } from './VerifyHashInline';
@@ -74,7 +76,7 @@ function bumpDistrict(d: DistrictIntel): DistrictIntel {
   return { ...d, flaggedCount, threatLevel };
 }
 
-export type WarMonitorNavTab = 'COMMAND' | 'TOPOLOGY' | 'DOSSIER' | 'ALERTS';
+export type WarMonitorNavTab = 'COMMAND' | 'TOPOLOGY' | 'DOSSIER' | 'ALERTS' | 'WATCH';
 
 let lastImportRequestHandled = 0;
 
@@ -414,6 +416,21 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
             <BellRing className="w-3.5 h-3.5 text-amber-400" />
             <span>ALERTS</span>
           </button>
+
+          <button
+            onClick={() => {
+              sound.playClick();
+              setActiveNavTab('WATCH');
+            }}
+            className={`px-2.5 min-[1700px]:px-3 py-1 rounded-lg font-medium transition-all flex items-center gap-1.5 ${
+              activeNavTab === 'WATCH'
+                ? 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm'
+                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
+            }`}
+          >
+            <Radar className="w-3.5 h-3.5 text-cyan-400" />
+            <span>WATCHLIST</span>
+          </button>
         </div>
 
         {/* Persistent Monospace Tactical Search Bar Trigger (Cmd + K / Ctrl + K) */}
@@ -542,6 +559,24 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
             <AlertsPanel
               posts={posts}
               refreshKey={posts.length}
+              onOpenPost={(postId) => {
+                const p = posts.find((post) => post.id === postId);
+                if (p) setSelectedPost(p);
+                setActiveNavTab('DOSSIER');
+              }}
+            />
+          </motion.div>
+        )}
+
+        {activeNavTab === 'WATCH' && (
+          <motion.div
+            key="view-watch"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.25 }}
+            className="w-full h-full overflow-hidden"
+          >
+            <WatchlistPage
               onOpenPost={(postId) => {
                 const p = posts.find((post) => post.id === postId);
                 if (p) setSelectedPost(p);

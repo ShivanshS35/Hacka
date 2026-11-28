@@ -11,11 +11,12 @@ import {
   Upload,
   Users,
   type LucideIcon,
+  Radar,
 } from 'lucide-react';
 import { PixelDissolve } from './PixelDissolve';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
-export type DockKey = 'dashboard' | 'alerts' | 'network' | 'evidence' | 'team' | 'settings';
+export type DockKey = 'dashboard' | 'alerts' | 'watch' | 'network' | 'evidence' | 'team' | 'settings';
 export type DockSubKey = 'command' | 'editorial' | 'ai-settings' | 'import';
 
 interface DockMenuItem {
@@ -42,6 +43,7 @@ export const DOCK_ITEMS: DockItem[] = [
     ],
   },
   { key: 'alerts', label: 'Alerts', icon: Bell },
+  { key: 'watch', label: 'Watchlist & keywords', icon: Radar },
   { key: 'network', label: 'Network graph', icon: Network },
   { key: 'evidence', label: 'Evidence dossier', icon: FolderSearch },
   { key: 'team', label: 'Team', icon: Users },

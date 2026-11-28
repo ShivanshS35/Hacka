@@ -22,6 +22,8 @@ from auth import OfficerProfile, SYSTEM_ACCOUNT, LoginLocked, get_current_office
 from classifier import classify_text, detect_direction
 import casework
 import complaints
+import keywords
+import watchlist
 import dispatch
 import evidence
 import images
@@ -131,6 +133,8 @@ def init_db():
         conn.commit()
     casework.init_tables(DB_PATH)
     auth.init_tables(DB_PATH)
+    keywords.init_tables(DB_PATH)     # loads officer-added keywords into the classifier before anything is classified
+    watchlist.init_tables(DB_PATH)
     complaints.init_tables(DB_PATH)
     evidence.init_tables(DB_PATH)
 
@@ -365,7 +369,19 @@ def process_and_store_post(channel: str, raw_text: str, district_hint: str = "",
     # Update District Threat Counts
     DISTRICT_COUNTS[district_id] = DISTRICT_COUNTS.get(district_id, 0) + 1
 
+    _watch_observe(post_record)
     return post_record
+
+
+# Track the post's channel and auto-discover channels it mentions; never let this break ingestion.
+def _watch_observe(post: Dict[str, Any]) -> None:
+    try:
+        for change in watchlist.observe_post(DB_PATH, post):
+            casework.log_event(DB_PATH, "WATCH_DISCOVERED", post["id"], "auto-discovery",
+                               {"channel": f"@{change['handle']}", "status": change["status"],
+                                "mentionedBy": f"@{change['from']}", "kind": change["kind"]})
+    except Exception as exc:   # discovery is best-effort
+        print(f"PRAHARI: watchlist update failed for {post.get('id')}: {type(exc).__name__}", flush=True)
 
 # Initialize SQLite database & Seed Data
 init_db()
@@ -385,6 +401,11 @@ else:
     for seed in SEED_INTERCEPTS:
         process_and_store_post(seed["channel"], seed["text"], seed["district"], source_type="SYNTHETIC_DEMO", platform="TELEGRAM", actor="system", log=False)
     casework.log_event(DB_PATH, "SEED", None, "system", {"count": len(SEED_INTERCEPTS), "note": "synthetic demo records"})
+
+# First start with this feature on an existing database: build the watchlist from the posts already stored.
+if existing_db_posts and not watchlist.list_channels(DB_PATH)["channels"]:
+    for p in reversed(existing_db_posts):
+        _watch_observe(p)
 
 # -----------------
 # API Models
@@ -709,16 +730,9 @@ async def scan_raw_text(req: TextScanRequest, x_gemini_key: Optional[str] = Head
         await broadcast_new_intercept(record)
     return _decorate(record)
 
-@protected.post("/api/scan/channel")
-async def scan_telegram_channel(req: ChannelScanRequest, x_gemini_key: Optional[str] = Header(default=None)):
-    gkey = key_from_header(x_gemini_key)
-    try:
-        scraped_posts = await scrape_public_telegram_channel(req.channel, limit=max(1, min(req.limit or 8, 50)))
-    except TelegramPreviewError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    processed_records = []
-    duplicates = 0
-
+# Classify and store posts read from a public Telegram preview; returns (new records, duplicates skipped).
+async def _ingest_scraped(scraped_posts: List[Dict[str, Any]], gkey: Optional[str], actor: str = "analyst"):
+    processed_records, duplicates = [], 0
     for item in scraped_posts:
         rec = process_and_store_post(
             channel=item["channel"],
@@ -729,12 +743,24 @@ async def scan_telegram_channel(req: ChannelScanRequest, x_gemini_key: Optional[
             classification=await asyncio.to_thread(hybrid_classify, item["raw_text"], gkey),
             entities=await asyncio.to_thread(extract_entities, item["raw_text"]),
             platform="TELEGRAM",
+            actor=actor,
         )
         if rec.get("duplicate"):
             duplicates += 1
             continue
         processed_records.append(rec)
         await broadcast_new_intercept(rec)
+    return processed_records, duplicates
+
+
+@protected.post("/api/scan/channel")
+async def scan_telegram_channel(req: ChannelScanRequest, x_gemini_key: Optional[str] = Header(default=None)):
+    gkey = key_from_header(x_gemini_key)
+    try:
+        scraped_posts = await scrape_public_telegram_channel(req.channel, limit=max(1, min(req.limit or 8, 50)))
+    except TelegramPreviewError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    processed_records, duplicates = await _ingest_scraped(scraped_posts, gkey)
 
     return {
         "channel": req.channel,
@@ -1009,6 +1035,188 @@ async def dispatch_dossier(post_id: str, req: DispatchRequest, officer: OfficerP
     return {"status": "SENT", "mode": "smtp", "recipientEmail": req.recipientEmail, "recipientRole": req.recipientRole,
             "pdfSha256": pdf_sha256, "pdfBytes": len(pdf), "dispatchedAt": dispatched_at, "caseId": summary["caseId"],
             "message": f"Sent via SMTP to {req.recipientEmail}."}
+
+
+# -----------------
+# Channel watchlist (live tracking + auto-discovery)
+# -----------------
+# Read one watched channel's public preview and ingest its new posts (used by the scanner and "Scan now").
+async def _scan_watched_channel(handle: str) -> Dict[str, Any]:
+    try:
+        scraped = await scrape_public_telegram_channel(handle, limit=20)
+    except TelegramPreviewError as exc:
+        return {"new": 0, "duplicates": 0, "read": 0, "error": str(exc)[:120]}
+    new, dups = await _ingest_scraped(scraped, None, actor="watchlist-scanner")
+    return {"new": len(new), "duplicates": dups, "read": len(scraped)}
+
+
+SCANNER = watchlist.Scanner(DB_PATH, _scan_watched_channel)
+
+
+# Start the periodic live scan when the server starts (PRAHARI_WATCH_ENABLED=0 or interval 0 turns it off).
+@app.on_event("startup")
+async def _start_watch_scanner() -> None:
+    SCANNER.start()
+
+
+class WatchAddRequest(BaseModel):
+    handle: str = Field(min_length=2, max_length=200)
+    reason: Optional[str] = Field(default="", max_length=300)
+
+
+class WatchStatusRequest(BaseModel):
+    status: str = Field(max_length=16)
+
+
+class WatchScanRequest(BaseModel):
+    handle: Optional[str] = Field(default=None, max_length=200)
+
+
+class WatchLiveRequest(BaseModel):
+    live: bool
+
+
+# Tracked channels, how each was found (mention trail), and the scanner's last run.
+@protected.get("/api/watchlist")
+def get_watchlist():
+    return {**watchlist.list_channels(DB_PATH), "scanner": SCANNER.status()}
+
+
+# Add a public channel to live tracking by hand.
+@protected.post("/api/watchlist")
+def add_watch_channel(req: WatchAddRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    try:
+        row = watchlist.add_channel(DB_PATH, req.handle, officer.actor(), req.reason or "")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    casework.log_event(DB_PATH, "WATCH_ADD", None, officer.actor(), {"channel": row["handle"], "officer": officer.audit_meta()})
+    return row
+
+
+# Approve a candidate (ACTIVE), pause, or remove a channel. Removing needs INSPECTOR+.
+@protected.post("/api/watchlist/{handle}/status")
+def set_watch_status(handle: str, req: WatchStatusRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    if req.status.upper() == "REMOVED":
+        require_rank(officer, "INSPECTOR", "Removing a channel from tracking")
+    try:
+        row = watchlist.set_status(DB_PATH, handle, req.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Channel not on the watchlist: {handle}")
+    casework.log_event(DB_PATH, "WATCH_STATUS", None, officer.actor(),
+                       {"channel": row["handle"], "status": row["status"], "officer": officer.audit_meta()})
+    return row
+
+
+# Switch live reading on/off for a channel (INSPECTOR+): it makes the server fetch that channel's public Telegram page.
+@protected.post("/api/watchlist/{handle}/live")
+def set_watch_live(handle: str, req: WatchLiveRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Changing live reading for a channel")
+    try:
+        row = watchlist.set_live(DB_PATH, handle, req.live)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"Channel not on the watchlist: {handle}")
+    casework.log_event(DB_PATH, "WATCH_LIVE", None, officer.actor(),
+                       {"channel": row["handle"], "live": row["live"], "officer": officer.audit_meta()})
+    return row
+
+
+# Read one channel now (waits for the result), or start a background read of all due channels.
+@protected.post("/api/watchlist/scan")
+async def scan_watchlist_now(req: WatchScanRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    if SCANNER.lock.locked():
+        raise HTTPException(status_code=409, detail="A scan is already running; try again in a minute")
+    if req.handle:
+        handle = watchlist.clean_handle(req.handle)
+        if not handle:
+            raise HTTPException(status_code=422, detail="Invalid channel name")
+        if not watchlist.is_live(DB_PATH, handle):
+            raise HTTPException(status_code=409, detail=f"@{handle} is not set for live reading; switch live reading on first")
+        casework.log_event(DB_PATH, "WATCH_SCAN", None, officer.actor(), {"channel": f"@{handle}"})
+        return await SCANNER.run_cycle([handle])
+    casework.log_event(DB_PATH, "WATCH_SCAN", None, officer.actor(), {"channel": "all due"})
+    asyncio.get_event_loop().create_task(SCANNER.run_cycle())
+    return {"started": True, "message": "Scanning the channels that are due; refresh the watchlist in a minute."}
+
+
+# -----------------
+# Officer keywords + new-slang discovery
+# -----------------
+class KeywordRequest(BaseModel):
+    term: str = Field(min_length=2, max_length=60)
+    category: str = Field(max_length=16)
+    strength: str = Field(default="STRONG", max_length=8)
+    note: Optional[str] = Field(default="", max_length=300)
+    source: Optional[str] = Field(default="OFFICER", max_length=16)
+
+
+class DismissRequest(BaseModel):
+    term: str = Field(min_length=1, max_length=60)
+
+
+# Active and removed officer keywords, plus the allowed categories and strengths.
+@protected.get("/api/keywords")
+def get_keywords():
+    return {"keywords": keywords.list_keywords(DB_PATH), "categories": list(keywords.CATEGORIES),
+            "strengths": {"ALWAYS": "flag any message containing it",
+                          "STRONG": "flag when the post reads like a sale or matches another term",
+                          "WEAK": "count only alongside sale context"}}
+
+
+# Add a keyword (INSPECTOR+). Applies to new messages at once; also reports earlier messages it would have caught.
+@protected.post("/api/keywords")
+def add_keyword(req: KeywordRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Adding a keyword")
+    source = "SUGGESTION" if (req.source or "").upper() == "SUGGESTION" else "OFFICER"
+    try:
+        row = keywords.add_keyword(DB_PATH, req.term, req.category, req.strength, officer.actor(), req.note or "", source)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    casework.log_event(DB_PATH, "KEYWORD_ADD", None, officer.actor(),
+                       {"term": row["term"], "category": row["category"], "strength": row["strength"],
+                        "source": row["source"], "officer": officer.audit_meta()})
+    return {"keyword": row, "retroHunt": keywords.retro_hunt(INTERCEPTS_STORE, row["term"])}
+
+
+# Deactivate a keyword (INSPECTOR+); it stays listed as removed.
+@protected.delete("/api/keywords/{keyword_id}")
+def remove_keyword(keyword_id: int, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Removing a keyword")
+    row = keywords.remove_keyword(DB_PATH, keyword_id, officer.actor())
+    if row is None:
+        raise HTTPException(status_code=404, detail="No active keyword with that id")
+    casework.log_event(DB_PATH, "KEYWORD_REMOVE", None, officer.actor(),
+                       {"term": row["term"], "category": row["category"], "officer": officer.audit_meta()})
+    return row
+
+
+# Candidate new slang and "missed" posts, computed from the stored posts. Nothing is added automatically.
+@protected.get("/api/keywords/suggestions")
+def keyword_suggestions(limit: int = 25):
+    flagged_channels = {c["handle"].lstrip("@") for c in watchlist.list_channels(DB_PATH)["channels"] if c["flaggedSeen"]}
+    channels_with_at = {f"@{c}" for c in flagged_channels}
+    return keywords.suggest(DB_PATH, list(INTERCEPTS_STORE), channels_with_at, max(1, min(limit, 50)))
+
+
+# Hide a suggested term from future suggestions.
+@protected.post("/api/keywords/suggestions/dismiss")
+def dismiss_keyword_suggestion(req: DismissRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    try:
+        term = keywords.dismiss_suggestion(DB_PATH, req.term, officer.actor())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    casework.log_event(DB_PATH, "KEYWORD_DISMISS", None, officer.actor(), {"term": term, "officer": officer.audit_meta()})
+    return {"dismissed": term}
 
 
 # -----------------

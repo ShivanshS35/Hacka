@@ -35,11 +35,21 @@ Every `/api/*` route except `/api/health`, `/api/pubkey` and `POST /api/auth/log
 | `PRAHARI_SMTP_FROM` | Sender address (defaults to the SMTP user). |
 | `PRAHARI_DISPATCH_ALLOWED_DOMAINS` | Optional comma-separated recipient domains, e.g. `police.rajasthan.gov.in`. Strongly recommended once SMTP is on, so evidence cannot be mailed to arbitrary addresses. |
 
+**Channel watchlist & discovery** (`watchlist.py`, Watchlist tab):
+- Every Telegram channel that arrives via a dataset import or a live read is tracked; officers can add channels too. Channels known only by display name (Telegram exports usually have no @username) are tracked by a normalised name.
+- When a tracked channel posts a **flagged** message that mentions another channel (`t.me/...` link, `@handle`, or "forwarded from"), that channel is added automatically (`DISCOVERED`, with the post that led to it). Mentions in unflagged posts become `CANDIDATE`s for review. Limits: `PRAHARI_WATCH_MAX_DEPTH` (default 2 hops) and `PRAHARI_WATCH_MAX_CHANNELS` (default 200).
+- **Live reading**: a background job reads the public preview (`t.me/s/<name>`) of channels with live reading on, every `PRAHARI_WATCH_INTERVAL_MINUTES` (default 15; `PRAHARI_WATCH_ENABLED=0` turns it off), `PRAHARI_WATCH_BATCH` channels per cycle with `PRAHARI_WATCH_GAP_SECONDS` between them. Live reading is **off** for names from imported data (they may be synthetic and collide with real channels, and the PS02 scope forbids engaging with channels); it is on for channels an officer adds, and an INSPECTOR can switch it on per channel. Names with no public preview become `UNREACHABLE`. It only reads public pages; it never joins, posts or messages. On Render's free plan it runs only while the service is awake.
+
+**Officer keywords & new-slang discovery** (`keywords.py`):
+- INSPECTOR+ adds a term with a category and a strength: `ALWAYS` (flag any message containing it), `STRONG` (same rules as built-in slang: needs sale context or a second term), `WEAK` (only with sale context). It applies to new messages immediately and survives restarts. Stored records are never re-classified (they are append-only evidence); the response lists earlier messages that contain the term ("retro-hunt").
+- Suggestions (never added automatically): words much more common in flagged posts than in ordinary ones (smoothed log-odds), and words from "missed" posts: unflagged posts that share a phone/UPI/wallet/bank account with flagged posts, or sit in a channel where most posts are flagged. Identifiers, links, mentions and common Hinglish/English words are excluded; officers can dismiss a suggestion.
+
 **Roles:** CONSTABLE < INSPECTOR < DSP < ADMIN. Anyone signed in can view and triage (e.g. REVIEWING); marking a case ESCALATED or CLOSED, and uploading or deleting NCRP complaint data, needs INSPECTOR or above (HTTP 403 otherwise). The audit actor is always the signed-in officer, e.g. `INSPECTOR Vikram Singh Rathore [RJ-CY-4412] (Alwar)`; any `analyst` value sent by the client is ignored.
 | `PRAHARI_CORS_ORIGINS` | no | Comma-separated exact origins. Default `http://localhost:5173`. `*` is refused. |
 | `PRAHARI_CORS_REGEX` | no | Optional origin regex (e.g. your own Vercel previews only). Unset by default. |
 | `PRAHARI_SIGNING_KEY` | no | Base64 of a 32-byte Ed25519 seed. Use on hosts without a persistent disk so the key survives redeploys. Generate: `python -c "import base64,nacl.signing; print(base64.b64encode(bytes(nacl.signing.SigningKey.generate())).decode())"` |
 | `PRAHARI_SIGNING_KEY_PATH` | no | Key file location if the env key is not set. Default `backend/keys/station_ed25519.key`, created with mode 0600 on first start; the server refuses a key file readable by others. |
+| `PRAHARI_FRONTEND_URL` | no | Link target of "Launch Web Command Center UI" on the backend's `/` page. Defaults to the first non-localhost origin in `PRAHARI_CORS_ORIGINS`, else `http://localhost:5173`. |
 | `PRAHARI_DISABLE_DOCS` | no | `1` removes `/docs`, `/redoc`, `/openapi.json`. |
 
 The token is one shared secret, not user accounts: anyone holding it has full access, and the `analyst` name in the audit log is self-declared.

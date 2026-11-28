@@ -282,6 +282,42 @@ for _cat, _groups in SLANG_DICTIONARY.items():
             _TERMS.append((_cat, _t, _g["weight"], bool(_g.get("ambiguous")), _compile(_t), _wordlike, _fuzzy, _GID))
 
 
+# Officer-added keywords (see keywords.py). Same tuple shape as _TERMS; swapped in atomically when the list changes.
+_CUSTOM_TERMS: List[Tuple[str, str, float, bool, "re.Pattern[str]", bool, Optional["re.Pattern[str]"], int]] = []
+_ALWAYS_GIDS: frozenset = frozenset()   # concepts that flag on their own, without sale context
+CUSTOM_STRENGTHS = {"ALWAYS": 0.90, "STRONG": 0.92, "WEAK": 0.85}
+_CUSTOM_GID_BASE = 1_000_000
+
+
+# Replace the officer-added keywords: rows of (category, term, strength). Unknown categories/strengths are skipped.
+def set_custom_terms(rows: List[Tuple[str, str, str]]) -> int:
+    global _CUSTOM_TERMS, _ALWAYS_GIDS
+    built, always = [], set()
+    for i, (category, term, strength) in enumerate(rows):
+        if category not in SLANG_DICTIONARY or strength not in CUSTOM_STRENGTHS or not _normalize(term):
+            continue
+        gid = _CUSTOM_GID_BASE + i
+        norm = _normalize(term)
+        wordlike = bool(_WORDLIKE_TERM.fullmatch(norm))
+        sq = _squeeze(norm)
+        fuzzy = re.compile(rf"(?<!\w){re.escape(sq)}(?!\w)") if wordlike and len(sq) >= 5 else None
+        built.append((category, term, CUSTOM_STRENGTHS[strength], strength == "WEAK", _compile(term), wordlike, fuzzy, gid))
+        if strength == "ALWAYS":
+            always.add(gid)
+    _CUSTOM_TERMS, _ALWAYS_GIDS = built, frozenset(always)
+    return len(built)
+
+
+# Every lexicon term in its normalised form (built-in + officer-added), for keyword discovery.
+def known_terms() -> set:
+    return {_normalize(t) for _, t, *_ in _TERMS} | {_normalize(t) for _, t, *_ in _CUSTOM_TERMS}
+
+
+# Public wrapper around the classifier's text normalisation (lower-case, folded look-alikes, digits).
+def normalize_text(text: str) -> str:
+    return _squash(_fold(text))
+
+
 BUY_RE = re.compile(
     r"(?<!\w)(looking for|looking to buy|want to buy|wanted|need|needed|require|required|requirement|chahiye|"
     r"lena hai|buyer|buyers|buying|will buy|ready to buy|paying)(?!\w)", re.IGNORECASE)
@@ -331,7 +367,7 @@ def classify_text(text: str) -> Dict[str, Any]:
     legit_trade = seen(LEGIT_TRADE_RE)
 
     per_category: Dict[str, Dict[str, Any]] = {}
-    for category, term, weight, ambiguous, pattern, wordlike, fuzzy, gid in _TERMS:
+    for category, term, weight, ambiguous, pattern, wordlike, fuzzy, gid in (*_TERMS, *_CUSTOM_TERMS):
         hit = bool(pattern.search(norm))
         if not hit and wordlike:
             hit = bool(pattern.search(collapsed)) or bool(pattern.search(decoded))
@@ -364,7 +400,8 @@ def classify_text(text: str) -> Dict[str, Any]:
             sale_context = False
         # A strong keyword on its own is not enough ("Chitta village fair on Sunday", "my cousin Katta"):
         # it needs a sale context or at least one more matched term. News and warnings need an explicit offer.
-        if strong and not (sale_context or (concepts >= 2 and not reporting_only)):
+        always = bool(entry["gids"] & _ALWAYS_GIDS)   # an officer marked one of these terms "always flag"
+        if strong and not always and not (sale_context or (concepts >= 2 and not reporting_only)):
             strong_score = min(strong_score, AMBIGUOUS_NO_CONTEXT)
         amb_score = 0.0
         if amb:

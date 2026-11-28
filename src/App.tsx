@@ -13,12 +13,14 @@ import { syncPath, viewFromPath, type AppView } from './utils/route';
 
 const TAB_FOR_DOCK: Partial<Record<DockKey, WarMonitorNavTab>> = {
   alerts: 'ALERTS',
+  watch: 'WATCH',
   network: 'TOPOLOGY',
   evidence: 'DOSSIER',
 };
 const DOCK_FOR_TAB: Record<WarMonitorNavTab, DockKey> = {
   COMMAND: 'dashboard',
   ALERTS: 'alerts',
+  WATCH: 'watch',
   TOPOLOGY: 'network',
   DOSSIER: 'evidence',
 };
