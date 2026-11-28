@@ -191,34 +191,7 @@ def load_district_counts() -> Dict[str, int]:
         rows = conn.execute("SELECT district_id, COUNT(*) FROM intercepts GROUP BY district_id").fetchall()
     return {district_id: count for district_id, count in rows}
 
-# Seed default realistic initial intercepts into the working backend
-SEED_INTERCEPTS = [
-    {
-        "channel": "@delhi_highs",
-        "text": "Pure white chitta consignment ready. 10g score available for Jaipur / Bikaner delivery. Payment advance via UPI raj.pay@oksbi or DM @seller_raj.",
-        "district": "jaipur"
-    },
-    {
-        "channel": "@mule_bazaar",
-        "text": "Fresh KYC verified current account kit with ATM card + netbanking SIM available for rent. Jaipur delivery. Escrow verified via raj.pay@oksbi.",
-        "district": "jaipur"
-    },
-    {
-        "channel": "@rajasthan_arms_hub",
-        "text": "Desi .315 bore katta with 10 raund available. Alwar / Sikar pickup only. WhatsApp order +91 9876543210 or BTC escrow bc1qar0srr7x9z4xpmdq.",
-        "district": "alwar"
-    },
-    {
-        "channel": "@doc_forge_raj",
-        "text": "Fake Aadhaar card biometric bypass + Driving license original PVC card dispatched to Kota client. Admin @seller_raj.",
-        "district": "kota"
-    },
-    {
-        "channel": "@border_drop_01",
-        "text": "Border synthetic consignment arrived at Sri Ganganagar drop point. Direct escrow to bc1qar0srr7x9z4xpmdq or contact @seller_raj.",
-        "district": "sri-ganganagar"
-    }
-]
+
 
 def _clean_channel(channel: str) -> str:
     """Channel names come from untrusted files; drop control characters and spreadsheet-formula
@@ -399,10 +372,7 @@ if existing_db_posts:
         if (p.get("image") or {}).get("phash"):
             link_similar_images(p, _earlier)
         _earlier.append(p)
-else:
-    for seed in SEED_INTERCEPTS:
-        process_and_store_post(seed["channel"], seed["text"], seed["district"], source_type="SYNTHETIC_DEMO", platform="TELEGRAM", actor="system", log=False)
-    casework.log_event(DB_PATH, "SEED", None, "system", {"count": len(SEED_INTERCEPTS), "note": "synthetic demo records"})
+# An empty database stays empty: no synthetic demo posts are inserted.
 
 # First start with this feature on an existing database: build the watchlist from the posts already stored.
 if existing_db_posts and not watchlist.list_channels(DB_PATH)["channels"]:

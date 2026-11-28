@@ -29,8 +29,10 @@ class IngestionTests(unittest.TestCase):
             ChannelScanRequest(channel="@sample", limit=51)
 
     def test_district_counts_have_no_invented_baseline(self):
-        self.assertEqual(DISTRICT_COUNTS["jaipur"], 2)
-        self.assertNotEqual(DISTRICT_COUNTS["jaipur"], 43)
+        # counts come only from stored rows: no invented baseline and no demo seeds
+        from main import load_district_counts
+        self.assertEqual(DISTRICT_COUNTS.get("jaipur", 0), load_district_counts().get("jaipur", 0))
+        self.assertNotEqual(DISTRICT_COUNTS.get("jaipur", 0), 43)
 
     def test_content_hash_and_provenance_are_honest(self):
         record = process_and_store_post("analyst", "A sample analyst note")

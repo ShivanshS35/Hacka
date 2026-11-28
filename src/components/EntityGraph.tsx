@@ -23,7 +23,7 @@ export const EntityGraph: React.FC<EntityGraphProps> = ({ onSelectEntity }) => {
       setGraph(live);
       setSource('LIVE');
     } else {
-      // Backend unreachable or empty: show the bundled sample (clearly labelled) unless live data was already loaded.
+      // Backend unreachable or empty: show an empty graph unless live data was already loaded.
       setSource((s) => {
         if (s === 'LIVE') return s;
         setGraph(ENTITY_GRAPH_DATA);
@@ -177,7 +177,7 @@ export const EntityGraph: React.FC<EntityGraphProps> = ({ onSelectEntity }) => {
                 : 'Backend unreachable, so this is the bundled sample graph'
             }
           >
-            {source === 'LIVE' ? 'LIVE' : source === 'LOADING' ? 'LOADING' : 'SAMPLE'}
+            {source === 'LIVE' ? 'LIVE' : source === 'LOADING' ? 'LOADING' : 'NO DATA'}
           </span>
         </div>
 

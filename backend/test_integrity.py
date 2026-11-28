@@ -256,10 +256,13 @@ def test_restart_keeps_the_key_and_the_chain(tmp_path):
         import json, os
         from fastapi.testclient import TestClient
         import main
+        import sys
         c = TestClient(main.app, headers={"Authorization": "Bearer " + os.environ["PRAHARI_API_TOKEN"]})
+        if sys.argv[1:] == ["add"]:
+            c.post("/api/scan/text", json={"text": "restart check: chitta available 5g dm", "channel": "@restart_chan"})
         print(json.dumps({"key": c.get("/api/pubkey").json()["keyId"], "chain": c.get("/api/chain/verify").json()}))
     """)
-    first = json.loads(subprocess.run([sys.executable, "-c", script], cwd=HERE, env=env, capture_output=True, text=True, check=True).stdout.splitlines()[-1])
+    first = json.loads(subprocess.run([sys.executable, "-c", script, "add"], cwd=HERE, env=env, capture_output=True, text=True, check=True).stdout.splitlines()[-1])
     second = json.loads(subprocess.run([sys.executable, "-c", script], cwd=HERE, env=env, capture_output=True, text=True, check=True).stdout.splitlines()[-1])
     assert first["key"] == second["key"]
-    assert first["chain"]["valid"] and second["chain"]["valid"] and second["chain"]["length"] == first["chain"]["length"] >= 5
+    assert first["chain"]["valid"] and second["chain"]["valid"] and second["chain"]["length"] == first["chain"]["length"] >= 1

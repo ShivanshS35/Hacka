@@ -39,18 +39,16 @@ import { EntityGraph } from './EntityGraph';
 import { VerifyHashInline } from './VerifyHashInline';
 import { PlatformBadge, DirectionBadge, StatusBadge } from './MetaBadges';
 import { EntityTopologyPage } from './EntityTopologyPage';
+import { EmptyIntelState } from './EmptyIntelState';
 import { IntelModeModal } from './IntelModeModal';
 import { UploadModal } from './UploadModal';
 import { GlobalOsintSearchModal } from './GlobalOsintSearchModal';
 import { InterceptPost, DistrictIntel, CrimeCategory, DistrictConnection } from '../types';
 import {
   RAJASTHAN_DISTRICTS,
-  DISTRICT_CONNECTIONS,
-  INITIAL_INTERCEPTS,
 } from '../data/mockData';
 import { sound } from '../utils/audio';
 import { generateDossierPDF } from '../utils/pdfGenerator';
-import { classifyText, generateSHA256 } from '../utils/detectionEngine';
 import { prahariApi } from '../services/api';
 
 interface WarMonitorLiveAppProps {
@@ -96,10 +94,10 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     if (navTab) setActiveNavTabState(navTab);
   }, [navTab]);
 
-  const [posts, setPosts] = useState<InterceptPost[]>(INITIAL_INTERCEPTS);
+  const [posts, setPosts] = useState<InterceptPost[]>([]);
   const [districts, setDistricts] = useState<DistrictIntel[]>(RAJASTHAN_DISTRICTS);
-  const [connections, setConnections] = useState<DistrictConnection[]>(DISTRICT_CONNECTIONS);
-  const [selectedPost, setSelectedPost] = useState<InterceptPost | null>(INITIAL_INTERCEPTS[0]);
+  const [connections, setConnections] = useState<DistrictConnection[]>([]);
+  const [selectedPost, setSelectedPost] = useState<InterceptPost | null>(null);
   const [selectedDistrict, setSelectedDistrict] = useState<DistrictIntel | null>(
     RAJASTHAN_DISTRICTS[0]
   );
@@ -115,7 +113,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     }
   }, [importRequestId]);
   const [highlightedDistricts, setHighlightedDistricts] = useState<string[]>([]);
-  const [isSimulating, setIsSimulating] = useState(true);
   // Real (non-demo) posts take over the feed: the simulator is paused so its four fixed demo posts
   // do not bury them. The analyst can switch it back on with the "Simulation" button.
   const MAX_FEED_POSTS = 300;
@@ -191,7 +188,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
       if (seenStreamIds.current.has(newPost.id)) return;
       seenStreamIds.current.add(newPost.id);
       sound.playRadarPing();
-      if (newPost.sourceType !== 'SYNTHETIC_DEMO') setIsSimulating(false);
       setPosts((prev) => prev.some((post) => post.id === newPost.id)
         ? prev
         : [newPost, ...prev.slice(0, MAX_FEED_POSTS - 1)]);
@@ -227,74 +223,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     return () => clearInterval(interval);
   }, []);
 
-  // Background feed simulation: generates live intercepts every 12 seconds
-  useEffect(() => {
-    if (!isSimulating) return;
-
-    const sampleSimulations = [
-      {
-        channel: '@border_drop_01',
-        text: 'Chitta delivery ready at Sri Ganganagar border point. 10g pure white score, payment via UPI raj.pay@oksbi',
-        districtId: 'sri-ganganagar',
-        category: 'DRUGS' as CrimeCategory,
-      },
-      {
-        channel: '@mule_bazaar',
-        text: 'New current account kit with ATM card + netbanking SIM available for rent. Jaipur delivery. Escrow verified.',
-        districtId: 'jaipur',
-        category: 'FINANCIAL' as CrimeCategory,
-      },
-      {
-        channel: '@shekhawati_weapons',
-        text: 'Desi 315 bore katta with 10 raund available. Alwar / Sikar pickup only. DM @seller_raj or WhatsApp 9876543210',
-        districtId: 'alwar',
-        category: 'ARMS' as CrimeCategory,
-      },
-      {
-        channel: '@doc_forge_raj',
-        text: 'Aadhaar card biometric bypass + Driving license original PVC card dispatched to Kota client.',
-        districtId: 'kota',
-        category: 'DOCUMENTS' as CrimeCategory,
-      },
-    ];
-
-    let idx = 0;
-    const interval = setInterval(async () => {
-      const sim = sampleSimulations[idx % sampleSimulations.length];
-      idx++;
-
-      const detected = classifyText(sim.text);
-      const sha = await generateSHA256(sim.text);
-      const now = new Date();
-
-      const newPost: InterceptPost = {
-        id: `sim_${Date.now().toString().slice(-4)}`,
-        channel: sim.channel,
-        channelSubscribers: '14.2K members',
-        timestamp: 'Just now',
-        capturedAt: now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST',
-        rawText: sim.text,
-        categories: detected.categories,
-        confidence: detected.confidence,
-        matchedSlang: detected.matchedTerms,
-        entities: detected.extracted,
-        districtId: sim.districtId,
-        districtName: sim.districtId.charAt(0).toUpperCase() + sim.districtId.slice(1),
-        sha256: sha,
-        views: Math.floor(Math.random() * 400) + 120,
-        verified: false,
-        sourceType: 'SYNTHETIC_DEMO',
-        status: 'FLAGGED',
-      };
-
-      setPosts((prev) => [newPost, ...prev.slice(0, MAX_FEED_POSTS - 1)]);
-      sound.playRadarPing();
-
-      registerPost(newPost);
-    }, 12000);
-
-    return () => clearInterval(interval);
-  }, [isSimulating]);
 
   const handleCopyHash = (hash: string) => {
     sound.playSuccessChime();
@@ -494,11 +422,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
           {/* Signed-in officer + logout */}
           <OfficerBadge />
 
-          {/* Status Pill */}
-          <div className="hidden min-[1700px]:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300 text-[11px] font-sans font-medium whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            <span>SYNTHETIC DEMO DATA</span>
-          </div>
 
           <div className="h-4 w-px bg-white/[0.08] hidden sm:block" />
 
@@ -538,7 +461,10 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
       {/* ======================================================== */}
       <div className="relative flex-1 w-full h-full overflow-hidden">
         {/* VIEW A: DEDICATED FULL-SCREEN 3D ENTITY TOPOLOGY PAGE */}
-        {activeNavTab === 'TOPOLOGY' && (
+        {activeNavTab === 'TOPOLOGY' && posts.length === 0 && (
+          <EmptyIntelState title="ENTITY TOPOLOGY" onImport={() => setIsUploadModalOpen(true)} onWatchlist={() => setActiveNavTab('WATCH')} />
+        )}
+        {activeNavTab === 'TOPOLOGY' && posts.length > 0 && (
           <motion.div
             key="view-topology"
             initial={{ opacity: 0 }}
@@ -602,7 +528,10 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
         )}
 
         {/* VIEW B: DEDICATED FULL-SCREEN FORENSIC DOSSIER */}
-        {activeNavTab === 'DOSSIER' && (
+        {activeNavTab === 'DOSSIER' && posts.length === 0 && (
+          <EmptyIntelState title="FORENSIC DOSSIER" onImport={() => setIsUploadModalOpen(true)} onWatchlist={() => setActiveNavTab('WATCH')} />
+        )}
+        {activeNavTab === 'DOSSIER' && posts.length > 0 && (
           <motion.div
             key="view-dossier"
             initial={{ opacity: 0 }}
@@ -643,8 +572,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
                 activeCategory={activeCategory}
                 onSelectCategory={setActiveCategory}
                 onOpenUploadModal={() => setIsUploadModalOpen(true)}
-                isSimulating={isSimulating}
-                onToggleSimulate={() => setIsSimulating(!isSimulating)}
               />
             </div>
 
@@ -701,41 +628,8 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
                       p.districtId?.toLowerCase() === district.id.toLowerCase() ||
                       p.districtName?.toLowerCase() === district.name.toLowerCase()
                   );
-
-                  // Keep the visual demo usable for districts without a record, and
-                  // explicitly mark the generated example as synthetic.
-                  if (!targetPost) {
-                    const category = (district.topCategories[0] || 'DRUGS') as CrimeCategory;
-                    const topId = district.topIdentifiers?.[0] || 'raj.pay@oksbi';
-                    const demoText = `Critical illustrative ${category.toLowerCase()} telemetry for ${district.name}. Threat level: ${district.threatLevel}. Synthetic example only; this is not a collected signal. Example identifier: ${topId}.`;
-                    targetPost = {
-                      id: `case_${district.id}_${Date.now().toString(36).slice(-4)}`,
-                      channel: `@${district.id.replace(/-/g, '_')}_syndicate_intel`,
-                      channelSubscribers: `${district.flaggedCount || 17}K members`,
-                      timestamp: new Date().toISOString(),
-                      capturedAt: new Date().toLocaleTimeString('en-IN') + ' IST',
-                      rawText: demoText,
-                      categories: [category],
-                      confidence: 0.95,
-                      status: 'FLAGGED',
-                      districtId: district.id,
-                      districtName: district.name,
-                      sha256: await generateSHA256(demoText),
-                      views: (district.flaggedCount || 15) * 48,
-                      verified: false,
-                      sourceType: 'SYNTHETIC_DEMO',
-                      entities: {
-                        upis: district.topIdentifiers.filter((id) => id.includes('@')),
-                        phones: district.topIdentifiers.filter((id) => /^\+?\d{10}/.test(id)),
-                        wallets: ['bc1qar0srr7x9z4xpmdq9g4t69'],
-                        handles: [`@${district.id.replace(/-/g, '_')}_ops`],
-                        bankAccounts: ['623401928374'],
-                      },
-                      matchedSlang: ['consignment', 'drop point', 'escrow payment', 'delivery hub'],
-                    };
-
-                    setPosts((prev) => [targetPost!, ...prev]);
-                  }
+                  // No collected post for this district yet: nothing to open (no example is invented).
+                  if (!targetPost) return;
 
                   setSelectedPost(targetPost);
                   setActiveNavTab('DOSSIER');
@@ -889,42 +783,14 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
                   <button
                     onClick={async () => {
                       sound.playPageTurn();
-                      // Find or synthesize case for this district and navigate
+                      // Open this district's newest collected post
                       let distPost: InterceptPost | undefined = posts.find(
                         (p) =>
                           p.districtId?.toLowerCase() === selectedDistrict.id.toLowerCase() ||
                           p.districtName?.toLowerCase() === selectedDistrict.name.toLowerCase()
                       );
-                      if (!distPost) {
-                        const cat = (selectedDistrict.topCategories[0] || 'DRUGS') as CrimeCategory;
-                        const demoText = `Critical illustrative ${cat.toLowerCase()} telemetry for ${selectedDistrict.name}. Threat level: ${selectedDistrict.threatLevel}. Synthetic example only; this is not a collected signal. Example identifier: ${selectedDistrict.topIdentifiers[0] || 'raj.pay@oksbi'}.`;
-                        distPost = {
-                          id: `case_${selectedDistrict.id}_${Date.now().toString(36).slice(-4)}`,
-                          channel: `@${selectedDistrict.id.replace(/-/g, '_')}_syndicate_intel`,
-                          channelSubscribers: `${selectedDistrict.flaggedCount || 17}K members`,
-                          timestamp: new Date().toISOString(),
-                          capturedAt: new Date().toLocaleTimeString('en-IN') + ' IST',
-                          rawText: demoText,
-                          categories: [cat],
-                          confidence: 0.95,
-                          status: 'FLAGGED',
-                          districtId: selectedDistrict.id,
-                          districtName: selectedDistrict.name,
-                          sha256: await generateSHA256(demoText),
-                          views: (selectedDistrict.flaggedCount || 15) * 48,
-                          verified: false,
-                          sourceType: 'SYNTHETIC_DEMO',
-                          entities: {
-                            upis: selectedDistrict.topIdentifiers.filter((id) => id.includes('@')),
-                            phones: selectedDistrict.topIdentifiers.filter((id) => /^\+?\d{10}/.test(id)),
-                            wallets: ['bc1qar0srr7x9z4xpmdq9g4t69'],
-                            handles: [`@${selectedDistrict.id.replace(/-/g, '_')}_ops`],
-                            bankAccounts: ['623401928374'],
-                          },
-                          matchedSlang: ['consignment', 'drop point', 'escrow payment', 'delivery hub'],
-                        };
-                        setPosts((prev) => [distPost!, ...prev]);
-                      }
+                      // No collected post for this district yet: nothing to open (no example is invented).
+                      if (!distPost) return;
                       setSelectedPost(distPost);
                       setActiveNavTab('DOSSIER');
                     }}
@@ -945,7 +811,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
         onIngestPosts={(newPosts) => {
-          if (newPosts.some((p) => p.sourceType !== 'SYNTHETIC_DEMO')) setIsSimulating(false);
           // The backend also broadcasts these over the WebSocket: skip ids already present.
           setPosts((prev) => {
             const have = new Set(prev.map((p) => p.id));

@@ -25,8 +25,6 @@ import {
 import { TacticalConsole3D } from './TacticalConsole3D';
 import { ClassifierPlayground } from './ClassifierPlayground';
 import { sound } from '../utils/audio';
-import { generateDossierPDF } from '../utils/pdfGenerator';
-import { INITIAL_INTERCEPTS } from '../data/mockData';
 
 interface EditorialShowcaseProps {
   onLaunchCommand: () => void;
@@ -47,7 +45,15 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
     });
   }, []);
 
-  const sampleHash = INITIAL_INTERCEPTS[0].sha256;
+  // Illustration of the content digest: a neutral example sentence, hashed live in the browser.
+  const exampleText = 'Example message text captured from a public channel.';
+  const [sampleHash, setSampleHash] = useState('');
+  useEffect(() => {
+    crypto.subtle
+      .digest('SHA-256', new TextEncoder().encode(exampleText))
+      .then((buf) => setSampleHash([...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')))
+      .catch(() => setSampleHash(''));
+  }, []);
 
   const handleCopyHash = () => {
     sound.playSuccessChime();
@@ -56,10 +62,6 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
     setTimeout(() => setCopiedHash(false), 2000);
   };
 
-  const handleDownloadDemoPDF = () => {
-    sound.playSuccessChime();
-    generateDossierPDF(INITIAL_INTERCEPTS[0]);
-  };
 
   const toggleSound = () => {
     sound.playMechanicalClick(true);
@@ -567,7 +569,7 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
                 <div>
                   <span className="text-slate-500">TEXT SNAPSHOT: </span>
                   <p className="text-slate-200 mt-1 font-sans bg-slate-950 p-3 rounded border border-slate-800">
-                    "Selling fully KYC verified current account with ATM card + net-banking kit. ₹15000. UPI raj.pay@oksbi"
+                    "{exampleText}"
                   </p>
                 </div>
               </div>
@@ -585,14 +587,6 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
                   >
                     {copiedHash ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedHash ? 'HASH COPIED!' : 'COPY SHA-256 HASH'}</span>
-                  </button>
-
-                  <button
-                    onClick={handleDownloadDemoPDF}
-                    className="flex items-center gap-2 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-500 hover:to-red-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition-all shadow-[0_0_15px_rgba(255,59,48,0.3)]"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>DOWNLOAD DEMO REPORT</span>
                   </button>
                 </div>
               </div>

@@ -24,6 +24,35 @@ from extractor import extract_entities, normalize_for_extraction
 
 AUTH = {"Authorization": "Bearer " + os.environ["PRAHARI_API_TOKEN"]}
 client = TestClient(main.app, headers=AUTH)
+
+CLASSIFIER_SAMPLES = [  # former demo seed texts, kept only as classifier test cases
+    {
+        "channel": "@delhi_highs",
+        "text": "Pure white chitta consignment ready. 10g score available for Jaipur / Bikaner delivery. Payment advance via UPI raj.pay@oksbi or DM @seller_raj.",
+        "district": "jaipur"
+    },
+    {
+        "channel": "@mule_bazaar",
+        "text": "Fresh KYC verified current account kit with ATM card + netbanking SIM available for rent. Jaipur delivery. Escrow verified via raj.pay@oksbi.",
+        "district": "jaipur"
+    },
+    {
+        "channel": "@rajasthan_arms_hub",
+        "text": "Desi .315 bore katta with 10 raund available. Alwar / Sikar pickup only. WhatsApp order +91 9876543210 or BTC escrow bc1qar0srr7x9z4xpmdq.",
+        "district": "alwar"
+    },
+    {
+        "channel": "@doc_forge_raj",
+        "text": "Fake Aadhaar card biometric bypass + Driving license original PVC card dispatched to Kota client. Admin @seller_raj.",
+        "district": "kota"
+    },
+    {
+        "channel": "@border_drop_01",
+        "text": "Border synthetic consignment arrived at Sri Ganganagar drop point. Direct escrow to bc1qar0srr7x9z4xpmdq or contact @seller_raj.",
+        "district": "sri-ganganagar"
+    }
+]
+
 ZW = "​"
 
 
@@ -45,7 +74,7 @@ def test_demo_outputs_are_unchanged():
     assert a["categories"] == ["DRUGS"] and a["confidence"] == 0.87
     b = classify_text("Selling fully KYC verified current account with ATM card + net-banking kit. ₹15000. UPI raj.pay@oksbi")
     assert b["categories"] == ["FINANCIAL"] and b["confidence"] == 0.99
-    for seed in main.SEED_INTERCEPTS:
+    for seed in CLASSIFIER_SAMPLES:
         assert flagged(seed["text"]), seed["channel"]
 
 

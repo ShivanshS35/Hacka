@@ -5,7 +5,6 @@ import {
   FileText,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Radio,
   Send,
   Search,
@@ -26,7 +25,7 @@ interface UploadModalProps {
   onIngestPosts: (newPosts: InterceptPost[]) => void;
 }
 
-type IngestMode = 'CHANNEL' | 'TEXT' | 'FILE' | 'IMAGE' | 'COMPLAINTS' | 'BENCHMARK';
+type IngestMode = 'CHANNEL' | 'TEXT' | 'FILE' | 'IMAGE' | 'COMPLAINTS';
 
 /** Grey, contrast-stretched copy, upscaled so the long side is about 1600 px (helps small, dark or blurred posters). */
 /** 5x5 median of a grey image (one byte per pixel). Removes speckle noise that breaks letters apart. */
@@ -505,75 +504,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     }
   };
 
-  // 4. One-Click R4C Benchmark Dataset
-  const handleLoadBenchmark = async () => {
-    setIsProcessing(true);
-    setStatusMessage('Injecting 4 synthetic benchmark posts...');
-    sound.playClick();
-
-    const sampleTexts = [
-      {
-        channel: '@shekhawati_weapons',
-        text: 'Desi .315 bore katta with 15 raund live ammo available. Highway handover Sikar / Churu bypass. Contact WhatsApp 9876543210 or DM @seller_raj',
-        districtId: 'sikar',
-      },
-      {
-        channel: '@mule_bazaar',
-        text: 'Need 10 ICICI & SBI current accounts with ATM card kit for crypto arbitrage rent. ₹45,000 monthly. Payment advance to raj.pay@oksbi',
-        districtId: 'jaipur',
-      },
-      {
-        channel: '@thar_chitta_syndicate',
-        text: 'Afeem & chitta consignment arrived. Pure white quality. Delivery in Bikaner & Sri Ganganagar. Escrow bc1qar0srr7x9z4xpmdq48995874251',
-        districtId: 'bikaner',
-      },
-      {
-        channel: '@doc_bypass_mewar',
-        text: 'Fake Aadhaar, PAN card, and driving license 100% hologram verified. Instant dispatch to Kota/Udaipur. WhatsApp 9876543210',
-        districtId: 'udaipur',
-      },
-    ];
-
-    const newPosts: InterceptPost[] = [];
-    for (let i = 0; i < sampleTexts.length; i++) {
-      const s = sampleTexts[i];
-      try {
-        const res = await prahariApi.scanText({ text: s.text, channel: s.channel, districtId: s.districtId, platform: 'TELEGRAM' });
-        if (!res.duplicate) newPosts.push(res);
-      } catch {
-        const detected = classifyText(s.text);
-        const hash = await generateSHA256(s.text);
-        newPosts.push({
-          id: `bm_${Date.now()}_${i}`,
-          channel: s.channel,
-          channelSubscribers: '8.4K',
-          timestamp: 'Just now',
-          capturedAt: new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST',
-          rawText: s.text,
-          categories: detected.categories,
-          confidence: detected.confidence,
-          matchedSlang: detected.matchedTerms,
-          entities: detected.extracted,
-          districtId: s.districtId,
-          districtName: s.districtId.charAt(0).toUpperCase() + s.districtId.slice(1),
-          sha256: hash,
-          views: 650,
-          verified: false,
-          sourceType: 'SYNTHETIC_DEMO',
-          status: 'FLAGGED',
-        });
-      }
-    }
-
-    sound.playSuccessChime();
-    if (newPosts.length > 0) onIngestPosts(newPosts);
-    setIsProcessing(false);
-    if (newPosts.length === 0) {
-      finish(0, 'The benchmark posts are already stored, so nothing new was added.');
-    } else {
-      finish(newPosts.length);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none font-sans">
@@ -612,7 +542,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             { key: 'FILE', label: 'CSV / JSON Export', icon: Upload },
             { key: 'IMAGE', label: 'Screenshot / Image', icon: ImageIcon },
             { key: 'COMPLAINTS', label: 'Complaints (NCRP)', icon: ShieldAlert },
-            { key: 'BENCHMARK', label: 'R4C Benchmark', icon: Sparkles },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMode === tab.key;
@@ -835,27 +764,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       />
                     </label>
                   </div>
-                </div>
-              )}
-
-              {/* TAB 4: BENCHMARK DATASET */}
-              {activeMode === 'BENCHMARK' && (
-                <div className="space-y-3">
-                  <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-1">
-                    <div className="text-white font-medium">R4C Hackathon Pre-loaded Benchmark</div>
-                    <p className="text-slate-400 text-[11px] leading-relaxed">
-                      Injects 4 synthetic test posts spanning Narcotics (Bikaner), Illegal Arms (Sikar), Mule Bank Kits (Jaipur), and Fake Aadhaar/DL Documents (Udaipur).
-                    </p>
-                  </div>
-
-                  <button
-                    onClick={handleLoadBenchmark}
-                    disabled={isProcessing}
-                    className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-cyan-500 to-cyan-400 hover:brightness-110 text-slate-950 p-3 rounded-xl font-bold transition-all shadow-[0_0_20px_rgba(34,211,238,0.3)]"
-                  >
-                    <Sparkles className="w-4 h-4" />
-                    <span>{isProcessing ? 'Injecting...' : 'Load R4C Benchmark Dataset (One-Click)'}</span>
-                  </button>
                 </div>
               )}
 

@@ -21,7 +21,6 @@ import {
   Eye,
   Maximize2,
   X,
-  Sparkles,
   ShieldAlert,
   Send
 } from 'lucide-react';
@@ -72,6 +71,30 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
     if (post) setActivePost(post);
   }, [post]);
 
+  const SOURCE_LABELS: Record<string, string> = {
+    TELEGRAM_API: 'TELEGRAM API CAPTURE',
+    LIVE_TELEGRAM_PREVIEW: 'PUBLIC PREVIEW CAPTURE',
+    ANALYST_SUBMISSION: 'ANALYST SUBMISSION',
+    UPLOADED_DATASET: 'UPLOADED DATASET',
+    UPLOADED_IMAGE: 'UPLOADED IMAGE',
+    LOCAL_ANALYSIS: 'LOCAL ANALYSIS',
+    SYNTHETIC_DEMO: 'SYNTHETIC DEMO RECORD',
+    DEMO: 'SYNTHETIC DEMO RECORD',
+  };
+  const sourceLabel = SOURCE_LABELS[activePost.sourceType ?? ''] ?? 'SOURCE UNKNOWN';
+  const VOLUME_STYLE: Record<string, { title: string; border: string; bg: string }> = {
+    DRUGS: { title: 'Narcotics', border: 'border-[#8A5A2B]', bg: 'linear-gradient(135deg, #7C5325 0%, #4D3113 60%, #301E0A 100%)' },
+    ARMS: { title: 'Arms trade', border: 'border-red-900', bg: 'linear-gradient(135deg, #7F1D1D 0%, #450A0A 60%, #200404 100%)' },
+    DOCUMENTS: { title: 'Fake documents', border: 'border-violet-900', bg: 'linear-gradient(135deg, #4C1D95 0%, #2E1065 60%, #170734 100%)' },
+    FINANCIAL: { title: 'Mule / financial', border: 'border-emerald-900', bg: 'linear-gradient(135deg, #065F46 0%, #064E3B 60%, #022C22 100%)' },
+  };
+  const volumes = Object.keys(VOLUME_STYLE).flatMap((category) => {
+    const posts = caseList.filter((p) => p.categories?.includes(category as InterceptPost['categories'][number]));
+    if (!posts.length) return [];
+    const top = [...posts].sort((a, b) => b.confidence - a.confidence)[0];
+    const districts = Array.from(new Set(posts.map((p) => p.districtName))).slice(0, 3).join(' / ');
+    return [{ category, count: posts.length, top, districts, ...VOLUME_STYLE[category] }];
+  });
   const currentIndex = caseList.findIndex((p) => p.id === activePost.id);
   const safeIndex = currentIndex >= 0 ? currentIndex : 0;
 
@@ -243,7 +266,7 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
             className="text-xs tracking-[0.2em] whitespace-nowrap text-amber-300 uppercase font-bold"
             style={{ fontFamily: "'Cinzel', serif" }}
           >
-            PRAHARI // SYNTHETIC DEMO ARCHIVE
+            PRAHARI // CASE ARCHIVE
           </span>
           <span className="text-[10px] font-mono whitespace-nowrap text-amber-200/50">
             CONFIDENTIAL DIGITAL EVIDENCE JOURNAL
@@ -435,7 +458,7 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
                           "{activePost.rawText}"
                         </p>
                         <div className="flex items-center justify-between text-[8px] text-emerald-400 pt-1 border-t border-cyan-950/60">
-                          <span>DEMO RECORD</span>
+                          <span>{sourceLabel}</span>
                           <span>{activePost.capturedAt}</span>
                         </div>
                       </div>
@@ -472,12 +495,12 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
                       </div>
                       <div className="h-16 rounded bg-[#1B231D] flex items-center justify-center p-2 text-center border border-emerald-950">
                         <span className="font-mono text-emerald-400 text-[10px] leading-tight">
-                          SYNTHETIC DEMO RECORD<br />
+                          {sourceLabel}<br />
                           <span className="text-white font-bold">{activePost.districtName} CYBER CELL</span>
                         </span>
                       </div>
                       <div className="mt-1.5 text-[9px] text-stone-600 font-mono flex items-center justify-between">
-                        <span>Synthetic sample</span>
+                        <span>Source as labelled</span>
                         <span className={isUnclassified ? 'text-stone-500 font-semibold' : 'text-red-700 font-semibold'}>
                           {isUnclassified ? 'NOT FLAGGED' : 'FLAGGED'}
                         </span>
@@ -621,7 +644,7 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
                         SPECIAL OSINT INVESTIGATION DIVISION · JAIPUR HEADQUARTERS
                       </div>
                       <div className="text-[11px] font-mono font-bold text-red-900 tracking-widest mt-1">
-                        DEMONSTRATION DOSSIER // SOURCE LABELS SHOWN PER RECORD
+                        ANALYSIS DOSSIER // SOURCE LABELS SHOWN PER RECORD
                       </div>
                     </div>
 
@@ -785,156 +808,53 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
                   className="text-lg sm:text-2xl font-bold tracking-[0.25em] text-amber-300 uppercase"
                   style={{ fontFamily: "'Cinzel', serif" }}
                 >
-                  PRAHARI // SYNTHETIC DEMO ARCHIVE
+                  PRAHARI // CASE ARCHIVE
                 </div>
                 <p className="text-xs font-serif text-stone-400 italic">
                   Select an embossed investigative case volume from the shelf to open its forensic evidence scrapbook.
                 </p>
               </div>
 
-              {/* 3D EMBOSSED CASE BOOKS STANDING ON DESK */}
-              <div className="w-full grid grid-cols-1 sm:grid-cols-3 gap-6 pt-4">
-                {/* Book 1: Golden-Brown Leather (Narcotics) */}
-                <motion.div
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  onClick={() => {
-                    const narcoticsCase = caseList.find((p) => p.categories.includes('DRUGS')) || caseList[0];
-                    sound.playPageTurn();
-                    setActivePost(narcoticsCase);
-                    setViewMode('BINDER');
-                  }}
-                  className="cursor-pointer relative h-80 rounded-r-2xl rounded-l-md p-6 flex flex-col justify-between shadow-[0_20px_40px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.2)] border-2 border-[#8A5A2B] group"
-                  style={{
-                    background:
-                      'linear-gradient(135deg, #7C5325 0%, #4D3113 60%, #301E0A 100%)',
-                  }}
-                >
-                  {/* Brass Corner Protectors */}
-                  <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-amber-300/60 rounded-tr" />
-                  <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-amber-300/60 rounded-br" />
-
-                  {/* Spine Ribs */}
-                  <div className="absolute left-0 top-0 bottom-0 w-4 bg-[#231507] border-r border-[#6B441B] rounded-l-md shadow-inner" />
-
-                  {/* Gold Foil Crest */}
-                  <div className="text-center space-y-2 mt-4">
-                    <ShieldCheck className="w-12 h-12 mx-auto text-amber-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-                    <div
-                      className="text-sm font-bold tracking-[0.2em] text-amber-200 uppercase"
-                      style={{ fontFamily: "'Cinzel', serif" }}
-                    >
-                      VOLUME I · NARCOTICS
+              {/* Case volumes built from the collected posts: one per category that has posts */}
+              <div className="w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 pt-4">
+                {volumes.map((v) => (
+                  <motion.div
+                    key={v.category}
+                    whileHover={{ y: -8, scale: 1.02 }}
+                    onClick={() => {
+                      sound.playPageTurn();
+                      setActivePost(v.top);
+                      setViewMode('BINDER');
+                    }}
+                    className={`cursor-pointer relative h-72 rounded-r-2xl rounded-l-md p-6 flex flex-col justify-between shadow-[0_20px_40px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.2)] border-2 group ${v.border}`}
+                    style={{ background: v.bg }}
+                  >
+                    <div className="absolute left-0 top-0 bottom-0 w-4 bg-black/40 rounded-l-md shadow-inner" />
+                    <div className="text-center space-y-2 mt-4">
+                      <ShieldCheck className="w-10 h-10 mx-auto text-amber-200 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
+                      <div className="text-sm font-bold tracking-[0.2em] text-amber-100 uppercase" style={{ fontFamily: "'Cinzel', serif" }}>
+                        {v.title}
+                      </div>
+                      <div className="text-[10px] font-mono text-amber-200/70">
+                        {v.count} post{v.count === 1 ? '' : 's'}
+                      </div>
                     </div>
-                    <div className="text-[10px] font-mono text-amber-400/80">
-                      DELHI-JAIPUR HIGHWAY CORRIDOR
+                    <div className="space-y-1 text-center font-mono text-xs text-amber-100/70 pt-4 border-t border-white/15">
+                      <div className="truncate">CHANNEL: {v.top.channel}</div>
+                      <div className="truncate">DISTRICTS: {v.districts}</div>
                     </div>
-                  </div>
-
-                  {/* Case Details */}
-                  <div className="space-y-1 text-center font-mono text-xs text-amber-100/70 pt-4 border-t border-amber-500/30">
-                    <div>CHANNEL: @delhi_highs</div>
-                    <div>NEXUS: JAIPUR / BIKANER</div>
-                    <div className="text-amber-400 font-bold text-[10px]">SYNTHETIC DEMO CASE</div>
-                  </div>
-
-                  <div className="text-center">
-                    <span className="text-[10px] font-mono px-3 py-1 rounded bg-[#2D1B0B] text-amber-300 border border-amber-600/50 group-hover:bg-amber-600 group-hover:text-black font-bold transition-colors">
-                      OPEN CASE BINDER &rarr;
-                    </span>
-                  </div>
-                </motion.div>
-
-                {/* Book 2: Deep Crimson Leather with Ribbon & Wax Seal (Arms Case) */}
-                <motion.div
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  onClick={() => {
-                    const armsCase = caseList.find((p) => p.categories.includes('ARMS')) || caseList[2] || caseList[0];
-                    sound.playPageTurn();
-                    setActivePost(armsCase);
-                    setViewMode('BINDER');
-                  }}
-                  className="cursor-pointer relative h-80 rounded-r-2xl rounded-l-md p-6 flex flex-col justify-between shadow-[0_20px_40px_rgba(0,0,0,0.8),inset_0_2px_4px_rgba(255,255,255,0.2)] border-2 border-red-900 group"
-                  style={{
-                    background:
-                      'linear-gradient(135deg, #7F1D1D 0%, #450A0A 60%, #200404 100%)',
-                  }}
-                >
-                  {/* Brass Corner Protectors */}
-                  <div className="absolute top-0 right-0 w-8 h-8 border-t-2 border-r-2 border-red-400/60 rounded-tr" />
-                  <div className="absolute bottom-0 right-0 w-8 h-8 border-b-2 border-r-2 border-red-400/60 rounded-br" />
-
-                  {/* Spine Ribs */}
-                  <div className="absolute left-0 top-0 bottom-0 w-4 bg-[#1C0505] border-r border-red-950 rounded-l-md shadow-inner" />
-
-                  {/* Horizontal Paper Ribbon Band across center with Red Wax Seal */}
-                  <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 h-10 bg-[#E8DCB8] border-y border-[#B09E75] shadow flex items-center justify-center">
-                    <div className="w-10 h-10 rounded-full bg-red-700 shadow-xl border border-red-900 flex items-center justify-center">
-                      <Lock className="w-5 h-5 text-red-100" />
+                    <div className="text-center">
+                      <span className="text-[10px] font-mono px-3 py-1 rounded bg-black/40 text-amber-200 border border-white/20 font-bold">
+                        OPEN CASE BINDER &rarr;
+                      </span>
                     </div>
+                  </motion.div>
+                ))}
+                {volumes.length === 0 && (
+                  <div className="col-span-full text-center text-sm font-serif italic text-stone-400 py-12">
+                    No flagged posts yet, so there are no case volumes to shelve.
                   </div>
-
-                  {/* Gold Foil Crest */}
-                  <div className="text-center space-y-2 mt-4 relative z-10">
-                    <ShieldAlert className="w-12 h-12 mx-auto text-red-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]" />
-                    <div
-                      className="text-sm font-bold tracking-[0.2em] text-red-200 uppercase"
-                      style={{ fontFamily: "'Cinzel', serif" }}
-                    >
-                      VOLUME II · ARMS TRADE
-                    </div>
-                    <div className="text-[10px] font-mono text-red-300/80">
-                      MEWAT-ALWAR WEAPONS HUB
-                    </div>
-                  </div>
-
-                  {/* Case Details */}
-                  <div className="space-y-1 text-center font-mono text-xs text-red-100/70 pt-4 border-t border-red-500/30 relative z-10">
-                    <div>CHANNEL: @rajasthan_arms_hub</div>
-                    <div>NEXUS: ALWAR / SIKAR</div>
-                    <div className="text-red-400 font-bold text-[10px]">SYNTHETIC DEMO TAG</div>
-                  </div>
-
-                  <div className="text-center relative z-10">
-                    <span className="text-[10px] font-mono px-3 py-1 rounded bg-[#2D0A0A] text-red-300 border border-red-600/50 group-hover:bg-red-600 group-hover:text-white font-bold transition-colors">
-                      OPEN CASE BINDER &rarr;
-                    </span>
-                  </div>
-                </motion.div>
-
-                {/* Book 3: Ghosted Gold Blueprint Book (Upcoming Cases) */}
-                <motion.div
-                  whileHover={{ y: -4 }}
-                  onClick={() => {
-                    sound.playClick();
-                    const docCase = caseList.find((p) => p.categories.includes('DOCUMENTS')) || caseList[3] || caseList[0];
-                    setActivePost(docCase);
-                    setViewMode('BINDER');
-                  }}
-                  className="cursor-pointer relative h-80 rounded-r-2xl rounded-l-md p-6 flex flex-col justify-between shadow-xl border-2 border-dashed border-amber-600/40 bg-[#160E08]/70 backdrop-blur-sm group hover:border-amber-400"
-                >
-                  <div className="text-center space-y-2 mt-8">
-                    <Sparkles className="w-10 h-10 mx-auto text-amber-400/60 animate-pulse" />
-                    <div
-                      className="text-sm font-bold tracking-[0.2em] text-amber-300 uppercase"
-                      style={{ fontFamily: "'Cinzel', serif" }}
-                    >
-                      VOLUME III · DOC FORGERY
-                    </div>
-                    <div className="text-[10px] font-mono text-stone-400">
-                      KOTA BIOMETRIC BYPASS GUILD
-                    </div>
-                  </div>
-
-                  <div className="text-center text-xs font-serif text-stone-400 italic px-4">
-                    "Aadhaar card biometric bypass and fake PAN card syndicate under judicial investigation."
-                  </div>
-
-                  <div className="text-center">
-                    <span className="text-[10px] font-mono px-3 py-1 rounded bg-[#28180E] text-amber-300 border border-amber-600/40 font-semibold group-hover:bg-amber-600 group-hover:text-black transition-colors">
-                      LOAD ARCHIVE FILE &rarr;
-                    </span>
-                  </div>
-                </motion.div>
+                )}
               </div>
             </motion.div>
           )}

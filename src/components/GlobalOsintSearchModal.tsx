@@ -48,17 +48,6 @@ interface GlobalOsintSearchModalProps {
   onOpenDossier: (post: InterceptPost) => void;
 }
 
-// High priority preset pivots for evaluators / demo
-const SAMPLE_PIVOTS = [
-  { label: 'raj.pay@oksbi', type: 'UPI' as const, note: 'Multi-District Mule Escrow' },
-  { label: '9876543210', type: 'PHONE' as const, note: 'Weapons & Forgery Hotline' },
-  { label: '@seller_raj', type: 'HANDLE' as const, note: 'Primary Trafficker Handle' },
-  {
-    label: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
-    type: 'CRYPTO' as const,
-    note: 'Darknet BTC Escrow',
-  },
-];
 
 export const GlobalOsintSearchModal: React.FC<GlobalOsintSearchModalProps> = ({
   isOpen,
@@ -70,6 +59,27 @@ export const GlobalOsintSearchModal: React.FC<GlobalOsintSearchModalProps> = ({
   onInspectTopology,
   onOpenDossier,
 }) => {
+  // Quick pivots: the identifiers that appear most often in the collected posts (none when there is no data).
+  const pivots = React.useMemo(() => {
+    const counts = new Map<string, { label: string; type: 'UPI' | 'PHONE' | 'HANDLE' | 'CRYPTO'; n: number }>();
+    const add = (label: string, type: 'UPI' | 'PHONE' | 'HANDLE' | 'CRYPTO') => {
+      const k = `${type}:${label}`;
+      const cur = counts.get(k);
+      counts.set(k, { label, type, n: (cur?.n ?? 0) + 1 });
+    };
+    posts.forEach((p) => {
+      p.entities?.upis?.forEach((v) => add(v, 'UPI'));
+      p.entities?.phones?.forEach((v) => add(v, 'PHONE'));
+      p.entities?.handles?.forEach((v) => add(v, 'HANDLE'));
+      p.entities?.wallets?.forEach((v) => add(v, 'CRYPTO'));
+    });
+    return [...counts.values()]
+      .filter((c) => c.n >= 2)
+      .sort((a, b) => b.n - a.n)
+      .slice(0, 4)
+      .map((c) => ({ label: c.label, type: c.type, note: `in ${c.n} posts` }));
+  }, [posts]);
+
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<SearchFilterTab>('ALL');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -439,7 +449,7 @@ export const GlobalOsintSearchModal: React.FC<GlobalOsintSearchModalProps> = ({
                 <span className="text-[10px] font-mono text-slate-500 uppercase tracking-wider">
                   PIVOTS:
                 </span>
-                {SAMPLE_PIVOTS.map((pivot) => (
+                {pivots.map((pivot) => (
                   <button
                     key={pivot.label}
                     onClick={() => {
@@ -637,9 +647,7 @@ export const GlobalOsintSearchModal: React.FC<GlobalOsintSearchModalProps> = ({
                   <AlertTriangle className="w-6 h-6 mx-auto mb-2 text-amber-500/50" />
                   <span>No digital footprint matches found for query "{query}".</span>
                   <div className="mt-2 text-[11px] text-slate-600">
-                    Try searching for <span className="text-cyan-400">raj.pay@oksbi</span>,{' '}
-                    <span className="text-cyan-400">9876543210</span>, or{' '}
-                    <span className="text-cyan-400">Jaipur</span>.
+                    Try a phone number, UPI ID, @handle, wallet or district name from your collected data.
                   </div>
                 </div>
               ) : (

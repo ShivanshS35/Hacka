@@ -1,5 +1,9 @@
 import { InterceptPost, DistrictIntel, DistrictConnection, EntityNode, EntityEdge } from '../types';
 
+/**
+ * Rajasthan district geography for the map (names, Hindi names, shapes, coordinates).
+ * Every intelligence figure starts at zero and is filled only from collected posts.
+ */
 export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
   {
     id: 'jaipur',
@@ -8,11 +12,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 480,
     y: 260,
     path: 'M 440,240 L 490,230 L 520,250 L 510,290 L 460,300 L 430,270 Z',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 42,
-    topCategories: ['DRUGS', 'FINANCIAL'],
-    activeChannels: ['@delhi_highs', '@mule_bazaar', '@jaipur_dark_exchange'],
-    topIdentifiers: ['raj.pay@oksbi', '@seller_raj', '+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [75.7179, 26.9764]
   },
   {
@@ -22,11 +26,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 270,
     y: 300,
     path: 'M 220,270 L 320,260 L 340,320 L 290,360 L 210,320 Z',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 38,
-    topCategories: ['FINANCIAL', 'DRUGS'],
-    activeChannels: ['@mule_bazaar', '@border_drop_01'],
-    topIdentifiers: ['raj.pay@oksbi', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [72.7872, 26.7466]
   },
   {
@@ -36,11 +40,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 550,
     y: 200,
     path: 'M 520,175 L 575,170 L 585,225 L 530,230 Z',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 31,
-    topCategories: ['ARMS'],
-    activeChannels: ['@rajasthan_arms_hub', '@ncr_weapons_trade'],
-    topIdentifiers: ['+91 9876543210', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.6014, 27.5903]
   },
   {
@@ -50,11 +54,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 610,
     y: 230,
     path: 'M 585,200 L 635,190 L 640,250 L 590,260 Z',
-    threatLevel: 'HIGH',
-    flaggedCount: 24,
-    topCategories: ['ARMS', 'FINANCIAL'],
-    activeChannels: ['@rajasthan_arms_hub', '@mewat_sim_exchange'],
-    topIdentifiers: ['+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [77.2761, 27.2476]
   },
   {
@@ -64,11 +68,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 280,
     y: 90,
     path: 'M 240,60 L 310,50 L 320,110 L 250,130 Z',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 35,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@border_drop_01', '@chitta_express'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', '@seller_raj'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.5694, 29.3956]
   },
   {
@@ -78,11 +82,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 290,
     y: 180,
     path: 'M 230,140 L 340,130 L 360,210 L 250,225 Z',
-    threatLevel: 'HIGH',
-    flaggedCount: 22,
-    topCategories: ['DRUGS', 'FINANCIAL'],
-    activeChannels: ['@bikaner_havala', '@border_drop_01'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.174, 28.177]
   },
   {
@@ -92,11 +96,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 520,
     y: 410,
     path: 'M 490,380 L 550,385 L 560,450 L 495,445 Z',
-    threatLevel: 'HIGH',
-    flaggedCount: 26,
-    topCategories: ['DOCUMENTS', 'FINANCIAL'],
-    activeChannels: ['@doc_forge_raj', '@student_loan_mules'],
-    topIdentifiers: ['+91 9876543210', 'docpass@kotabank'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.1033, 25.1093]
   },
   {
@@ -106,11 +110,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 410,
     y: 310,
     path: 'M 380,280 L 440,280 L 445,340 L 385,340 Z',
-    threatLevel: 'HIGH',
-    flaggedCount: 19,
-    topCategories: ['DOCUMENTS', 'DRUGS'],
-    activeChannels: ['@doc_forge_raj', '@delhi_highs'],
-    topIdentifiers: ['@seller_raj', '+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.7722, 26.2326]
   },
   {
@@ -120,11 +124,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 320,
     y: 460,
     path: 'M 280,420 L 360,420 L 370,490 L 290,500 Z',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 17,
-    topCategories: ['FINANCIAL', 'DRUGS'],
-    activeChannels: ['@mule_bazaar', '@mewar_crypto'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.6897, 24.4183]
   },
   {
@@ -134,11 +138,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 430,
     y: 200,
     path: 'M 400,170 L 460,165 L 470,225 L 410,230 Z',
-    threatLevel: 'HIGH',
-    flaggedCount: 18,
-    topCategories: ['ARMS', 'DOCUMENTS'],
-    activeChannels: ['@shekhawati_weapons', '@doc_forge_raj'],
-    topIdentifiers: ['@seller_raj'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [75.2888, 27.6337]
   },
   {
@@ -149,10 +153,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 260,
     path: 'M 70,200 L 190,190 L 210,310 L 80,320 Z',
     threatLevel: 'MODERATE',
-    flaggedCount: 9,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@border_drop_01'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [70.8995, 27.0748]
   },
   {
@@ -162,11 +166,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 160,
     y: 380,
     path: 'M 100,330 L 210,330 L 220,440 L 110,430 Z',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 14,
-    topCategories: ['DRUGS', 'ARMS'],
-    activeChannels: ['@border_drop_01', '@rajasthan_arms_hub'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [71.4742, 25.7348]
   },
   {
@@ -177,10 +181,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 130,
     path: 'M 360,95 L 450,90 L 460,160 L 370,165 Z',
     threatLevel: 'MODERATE',
-    flaggedCount: 11,
-    topCategories: ['ARMS'],
-    activeChannels: ['@shekhawati_weapons'],
-    topIdentifiers: ['+91 9876543210'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.695, 28.3439]
   },
   {
@@ -191,10 +195,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 245,
     path: 'M 320,215 L 390,210 L 400,270 L 330,275 Z',
     threatLevel: 'MODERATE',
-    flaggedCount: 12,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@mule_bazaar'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.1748, 27.0661]
   },
   {
@@ -205,10 +209,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 385,
     path: 'M 360,350 L 430,350 L 435,420 L 365,420 Z',
     threatLevel: 'MODERATE',
-    flaggedCount: 10,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@mule_bazaar'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.7272, 25.4806]
   },
   {
@@ -218,11 +222,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 450,
     y: 170,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 16,
-    topCategories: ['ARMS', 'FINANCIAL'],
-    activeChannels: ['@shekhawati_weapons', '@ncr_weapons_trade'],
-    topIdentifiers: ['+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [75.5499, 28.092]
   },
   {
@@ -232,11 +236,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 520,
     y: 270,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 13,
-    topCategories: ['FINANCIAL', 'DOCUMENTS'],
-    activeChannels: ['@mule_bazaar', '@doc_forge_raj'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.5086, 26.8567]
   },
   {
@@ -247,10 +251,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 290,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 8,
-    topCategories: ['ARMS'],
-    activeChannels: ['@rajasthan_arms_hub'],
-    topIdentifiers: ['+91 9876543210'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.9593, 26.522]
   },
   {
@@ -260,11 +264,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 640,
     y: 270,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 20,
-    topCategories: ['ARMS', 'DRUGS'],
-    activeChannels: ['@rajasthan_arms_hub', '@chambal_courier'],
-    topIdentifiers: ['+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [77.7006, 26.681]
   },
   {
@@ -275,10 +279,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 330,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 9,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@mule_bazaar'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.4612, 26.2177]
   },
   {
@@ -289,10 +293,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 320,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 11,
-    topCategories: ['FINANCIAL', 'DOCUMENTS'],
-    activeChannels: ['@mule_bazaar', '@doc_forge_raj'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [75.6663, 26.1486]
   },
   {
@@ -302,11 +306,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 310,
     y: 350,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 15,
-    topCategories: ['DRUGS', 'FINANCIAL'],
-    activeChannels: ['@mule_bazaar', '@border_drop_01'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.5178, 25.7065]
   },
   {
@@ -316,11 +320,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 230,
     y: 400,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 21,
-    topCategories: ['DOCUMENTS', 'FINANCIAL'],
-    activeChannels: ['@paper_leak_network', '@doc_forge_raj'],
-    topIdentifiers: ['@seller_raj', 'raj.pay@oksbi'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [72.2099, 25.0989]
   },
   {
@@ -331,10 +335,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 390,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 7,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@mule_bazaar'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [75.7913, 25.4879]
   },
   {
@@ -345,10 +349,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 440,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 8,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@border_drop_01'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [72.7765, 24.7618]
   },
   {
@@ -359,10 +363,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 420,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 6,
-    topCategories: ['ARMS'],
-    activeChannels: ['@rajasthan_arms_hub'],
-    topIdentifiers: ['+91 9876543210'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.7477, 24.9949]
   },
   {
@@ -372,11 +376,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 540,
     y: 470,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 14,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@opium_route_mp_raj', '@delhi_highs'],
-    topIdentifiers: ['@seller_raj'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.1919, 24.3359]
   },
   {
@@ -387,10 +391,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 530,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 7,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@border_mules_guj'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.8535, 23.731]
   },
   {
@@ -401,10 +405,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 550,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 8,
-    topCategories: ['ARMS'],
-    activeChannels: ['@border_arms_tribal'],
-    topIdentifiers: ['+91 9876543210'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.3644, 23.4781]
   },
   {
@@ -415,10 +419,10 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 420,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 9,
-    topCategories: ['FINANCIAL'],
-    activeChannels: ['@mule_bazaar'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [73.8902, 25.2271]
   },
   {
@@ -428,11 +432,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 420,
     y: 450,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 23,
-    topCategories: ['DRUGS', 'FINANCIAL'],
-    activeChannels: ['@opium_route_mp_raj', '@mewar_crypto'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq', 'raj.pay@oksbi'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.7742, 24.8219]
   },
   {
@@ -442,11 +446,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 340,
     y: 80,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 25,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@chitta_express', '@border_drop_01'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.5623, 29.266]
   },
   {
@@ -457,11 +461,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 410,
     y: 520,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 12,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@opium_route_mp_raj'],
-    topIdentifiers: ['@seller_raj'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.6514, 24.029]
   },
   {
@@ -472,11 +476,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 230,
     y: 350,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 16,
-    topCategories: ['FINANCIAL', 'DRUGS'],
-    activeChannels: ['@mule_bazaar', '@thar_contraband'],
-    topIdentifiers: ['raj.pay@oksbi', 'balotra.mule@paytm'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [72.2415, 25.8339]
   },
   {
@@ -487,11 +491,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 390,
     y: 340,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 14,
-    topCategories: ['FINANCIAL', 'DOCUMENTS'],
-    activeChannels: ['@doc_forge_raj', '@delhi_highs'],
-    topIdentifiers: ['+91 9876543210'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.3235, 26.1033]
   },
   {
@@ -502,11 +506,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 615,
     y: 215,
     path: '',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 33,
-    topCategories: ['ARMS', 'FINANCIAL'],
-    activeChannels: ['@mewat_sim_exchange', '@rajasthan_arms_hub'],
-    topIdentifiers: ['+91 9876543210', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [77.3275, 27.4722]
   },
   {
@@ -517,11 +521,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 410,
     y: 250,
     path: '',
-    threatLevel: 'ELEVATED',
-    flaggedCount: 15,
-    topCategories: ['DOCUMENTS', 'FINANCIAL'],
-    activeChannels: ['@doc_forge_raj', '@student_loan_mules'],
-    topIdentifiers: ['docpass@kotabank'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.5764, 27.3994]
   },
   {
@@ -532,11 +536,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 510,
     y: 210,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 21,
-    topCategories: ['ARMS', 'DRUGS'],
-    activeChannels: ['@shekhawati_weapons', '@ncr_weapons_trade'],
-    topIdentifiers: ['+91 9876543210', '@seller_raj'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.2023, 27.7058]
   },
   {
@@ -547,11 +551,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 565,
     y: 185,
     path: '',
-    threatLevel: 'CRITICAL',
-    flaggedCount: 29,
-    topCategories: ['ARMS', 'FINANCIAL'],
-    activeChannels: ['@mewat_sim_exchange', '@ncr_weapons_trade'],
-    topIdentifiers: ['+91 9876543210', 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [76.8378, 27.9332]
   },
   {
@@ -562,11 +566,11 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     x: 250,
     y: 240,
     path: '',
-    threatLevel: 'HIGH',
-    flaggedCount: 18,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@border_drop_01', '@chitta_express'],
-    topIdentifiers: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
+    threatLevel: 'MODERATE',
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [72.3644, 27.1308]
   },
   {
@@ -578,325 +582,17 @@ export const RAJASTHAN_DISTRICTS: DistrictIntel[] = [
     y: 500,
     path: '',
     threatLevel: 'MODERATE',
-    flaggedCount: 9,
-    topCategories: ['DRUGS'],
-    activeChannels: ['@mewar_crypto', '@opium_route_mp_raj'],
-    topIdentifiers: ['raj.pay@oksbi'],
+    flaggedCount: 0,
+    topCategories: [],
+    activeChannels: [],
+    topIdentifiers: [],
     coordinates: [74.0433, 24.1333]
   }
 ];
 
-// District connections - cross-channel syndicate arcs
-export const DISTRICT_CONNECTIONS: DistrictConnection[] = [
-  {
-    id: 'conn-1',
-    from: 'jaipur',
-    to: 'jodhpur',
-    identifier: 'raj.pay@oksbi',
-    type: 'UPI',
-    category: 'FINANCIAL'
-  },
-  {
-    id: 'conn-2',
-    from: 'alwar',
-    to: 'bharatpur',
-    identifier: '+91 9876543210',
-    type: 'PHONE',
-    category: 'ARMS'
-  },
-  {
-    id: 'conn-3',
-    from: 'sri-ganganagar',
-    to: 'bikaner',
-    identifier: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
-    type: 'CRYPTO',
-    category: 'DRUGS'
-  },
-  {
-    id: 'conn-4',
-    from: 'bikaner',
-    to: 'jodhpur',
-    identifier: 'bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq',
-    type: 'CRYPTO',
-    category: 'DRUGS'
-  },
-  {
-    id: 'conn-5',
-    from: 'jaipur',
-    to: 'alwar',
-    identifier: '+91 9876543210',
-    type: 'PHONE',
-    category: 'ARMS'
-  },
-  {
-    id: 'conn-6',
-    from: 'kota',
-    to: 'ajmer',
-    identifier: '@seller_raj',
-    type: 'TELEGRAM',
-    category: 'DOCUMENTS'
-  },
-  {
-    id: 'conn-7',
-    from: 'jaipur',
-    to: 'sikar',
-    identifier: '@seller_raj',
-    type: 'TELEGRAM',
-    category: 'ARMS'
-  }
-];
+// No sample connections, posts or graph: everything on the dashboard comes from collected data.
+export const DISTRICT_CONNECTIONS: DistrictConnection[] = [];
 
-export const INITIAL_INTERCEPTS: InterceptPost[] = [
-  {
-    id: 'post_001',
-    channel: '@delhi_highs',
-    channelSubscribers: '12.4K',
-    timestamp: '2026-11-21T13:04:00Z',
-    capturedAt: '2026-11-21T13:04:18Z',
-    rawText: '🔥 Pure white available. 5g = ₹8000. DM @seller_raj. UPI advance: raj.pay@oksbi #Jaipur #MalviyaNagar express hand-delivery.',
-    categories: ['DRUGS'],
-    confidence: 0.94,
-    matchedSlang: ['pure white', 'white', '5g', '🔥'],
-    entities: {
-      phones: [],
-      upis: ['raj.pay@oksbi'],
-      handles: ['@seller_raj', '@delhi_highs'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'jaipur',
-    districtName: 'Jaipur',
-    sha256: 'a869e2cce7f99f1e8550a94e7e0b744b28894c9708b0a848bb1b48a00054124f',
-    views: 1842,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'FLAGGED'
-  },
-  {
-    id: 'post_002',
-    channel: '@mule_bazaar',
-    channelSubscribers: '8.9K',
-    timestamp: '2026-11-21T13:01:00Z',
-    capturedAt: '2026-11-21T13:01:42Z',
-    rawText: 'Selling fully KYC verified current account with ATM card + net-banking kit. Daily 50L limit. ₹15000. UPI raj.pay@oksbi or DM @mule_bazaar. Jodhpur courier ready.',
-    categories: ['FINANCIAL'],
-    confidence: 0.91,
-    matchedSlang: ['kyc verified', 'current account', 'atm card', 'net-banking kit'],
-    entities: {
-      phones: [],
-      upis: ['raj.pay@oksbi'],
-      handles: ['@mule_bazaar'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'jodhpur',
-    districtName: 'Jodhpur',
-    sha256: '58d3e3d84a9c82c532c663359f3d54bd1acb5746b04a1302b46655d59b6226c8',
-    views: 3105,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'DIGESTED'
-  },
-  {
-    id: 'post_003',
-    channel: '@rajasthan_arms_hub',
-    channelSubscribers: '6.2K',
-    timestamp: '2026-11-21T11:45:00Z',
-    capturedAt: '2026-11-21T11:45:33Z',
-    rawText: 'Desi katta .32 bore available. Brand new consignment. Full live cartridges round included. Cash or crypto bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq. Call 9876543210. Location: Alwar / Bharatpur border drop.',
-    categories: ['ARMS'],
-    confidence: 0.97,
-    matchedSlang: ['desi katta', '.32 bore', 'cartridges', 'round'],
-    entities: {
-      phones: ['9876543210'],
-      upis: [],
-      handles: ['@rajasthan_arms_hub'],
-      wallets: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
-      bankAccounts: []
-    },
-    districtId: 'alwar',
-    districtName: 'Alwar',
-    sha256: 'e1d9b140c69b0246b3135731166d3f2804654fed3a93bf5e26e3a3e571850655',
-    views: 2410,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'FLAGGED'
-  },
-  {
-    id: 'post_004',
-    channel: '@doc_forge_raj',
-    channelSubscribers: '4.8K',
-    timestamp: '2026-11-21T10:15:00Z',
-    capturedAt: '2026-11-21T10:15:20Z',
-    rawText: 'Fake Aadhaar + PAN card set. Instant verification pass with QR code hologram. ₹2500 only. 3 din me home delivery anywhere in Kota/Ajmer. WhatsApp 9876543210 or DM @seller_raj.',
-    categories: ['DOCUMENTS'],
-    confidence: 0.95,
-    matchedSlang: ['fake aadhaar', 'pan card set', 'hologram', '3 din me'],
-    entities: {
-      phones: ['9876543210'],
-      upis: [],
-      handles: ['@seller_raj', '@doc_forge_raj'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'kota',
-    districtName: 'Kota',
-    sha256: '1ccf70c73eb215494e600cf0d463d5a2d20aa275a43d1a8531ae3902affbebdc',
-    views: 1290,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'INVESTIGATING'
-  },
-  {
-    id: 'post_005',
-    channel: '@border_drop_01',
-    channelSubscribers: '9.1K',
-    timestamp: '2026-11-21T09:30:00Z',
-    capturedAt: '2026-11-21T09:30:52Z',
-    rawText: 'A-grade chitta / afeem consignment arrived across Sri Ganganagar border. Wholesale buyers only. Escrow in BTC bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq. DM @seller_raj for pickup coordinates.',
-    categories: ['DRUGS'],
-    confidence: 0.96,
-    matchedSlang: ['chitta', 'afeem', 'consignment'],
-    entities: {
-      phones: [],
-      upis: [],
-      handles: ['@seller_raj', '@border_drop_01'],
-      wallets: ['bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq'],
-      bankAccounts: []
-    },
-    districtId: 'sri-ganganagar',
-    districtName: 'Sri Ganganagar',
-    sha256: '3d27e796f00882a7f99c35128ac39df6a5aa0e8e85999186262088b54a12551c',
-    views: 4520,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'FLAGGED'
-  },
-  {
-    id: 'post_006',
-    channel: '@jaipur_dark_exchange',
-    channelSubscribers: '5.4K',
-    timestamp: '2026-11-21T08:12:00Z',
-    capturedAt: '2026-11-21T08:12:30Z',
-    rawText: 'Urgent: Rent your bank account for crypto USDT arbitrage. ₹50,000 monthly fixed rent. ATM card kit handover in Jaipur. Advance UPI token: raj.pay@oksbi.',
-    categories: ['FINANCIAL'],
-    confidence: 0.92,
-    matchedSlang: ['rent account', 'usdt arbitrage', 'atm card kit'],
-    entities: {
-      phones: [],
-      upis: ['raj.pay@oksbi'],
-      handles: ['@jaipur_dark_exchange'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'jaipur',
-    districtName: 'Jaipur',
-    sha256: 'f928254bd98a50ff4a86a40340feeed1999a72878b713942e78f27492b0e614a',
-    views: 1980,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'FLAGGED'
-  },
-  {
-    id: 'post_007',
-    channel: '@shekhawati_weapons',
-    channelSubscribers: '3.9K',
-    timestamp: '2026-11-21T07:45:00Z',
-    capturedAt: '2026-11-21T07:45:15Z',
-    rawText: 'Pistol with 10 round cartridges. Tested firing pin. Hand to hand delivery in Sikar & Jaipur highway bypass. Verified buyers message @seller_raj.',
-    categories: ['ARMS'],
-    confidence: 0.91,
-    matchedSlang: ['pistol', 'cartridges', 'round'],
-    entities: {
-      phones: [],
-      upis: [],
-      handles: ['@seller_raj', '@shekhawati_weapons'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'sikar',
-    districtName: 'Sikar',
-    sha256: 'a819b9830b839922be5c187749c0864c941f416f491dca8a5e992a5c76661c5e',
-    views: 1420,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'INVESTIGATING'
-  },
-  {
-    id: 'post_008',
-    channel: '@bikaner_havala',
-    channelSubscribers: '7.1K',
-    timestamp: '2026-11-21T06:20:00Z',
-    capturedAt: '2026-11-21T06:20:41Z',
-    rawText: 'Mule current account with ATM kit and active mobile SIM ready for cash deposits. ₹20000. Contact phone 9876543210 or DM @mule_bazaar. Bikaner station parcel dispatch.',
-    categories: ['FINANCIAL'],
-    confidence: 0.90,
-    matchedSlang: ['mule account', 'current account', 'atm kit'],
-    entities: {
-      phones: ['9876543210'],
-      upis: [],
-      handles: ['@mule_bazaar', '@bikaner_havala'],
-      wallets: [],
-      bankAccounts: []
-    },
-    districtId: 'bikaner',
-    districtName: 'Bikaner',
-    sha256: '6dcb798feb03d7bee903c00e281c41aada60b47e3775d64db3ab788e3b94fefa',
-    views: 2204,
-    verified: false,
-    sourceType: 'SYNTHETIC_DEMO',
-    status: 'DIGESTED'
-  }
-];
+export const INITIAL_INTERCEPTS: InterceptPost[] = [];
 
-// Graph Nodes & Edges modeling cross-channel nexus
-export const ENTITY_GRAPH_DATA: { nodes: EntityNode[]; edges: EntityEdge[] } = {
-  nodes: [
-    { id: 'post_001', label: 'post_001', type: 'post', category: 'DRUGS', channels: ['@delhi_highs'] },
-    { id: 'post_002', label: 'post_002', type: 'post', category: 'FINANCIAL', channels: ['@mule_bazaar'] },
-    { id: 'post_003', label: 'post_003', type: 'post', category: 'ARMS', channels: ['@rajasthan_arms_hub'] },
-    { id: 'post_004', label: 'post_004', type: 'post', category: 'DOCUMENTS', channels: ['@doc_forge_raj'] },
-    { id: 'post_005', label: 'post_005', type: 'post', category: 'DRUGS', channels: ['@border_drop_01'] },
-    {
-      id: 'raj.pay@oksbi',
-      label: 'raj.pay@oksbi',
-      type: 'upi',
-      isHero: true,
-      channels: ['@delhi_highs', '@mule_bazaar', '@jaipur_dark_exchange']
-    },
-    {
-      id: '9876543210',
-      label: '9876543210',
-      type: 'phone',
-      channels: ['@rajasthan_arms_hub', '@doc_forge_raj', '@bikaner_havala']
-    },
-    {
-      id: '@seller_raj',
-      label: '@seller_raj',
-      type: 'telegram',
-      channels: ['@delhi_highs', '@doc_forge_raj', '@border_drop_01', '@shekhawati_weapons']
-    },
-    {
-      id: 'bc1qar...mdq',
-      label: 'bc1qar...mdq',
-      type: 'crypto',
-      channels: ['@rajasthan_arms_hub', '@border_drop_01']
-    }
-  ],
-  edges: [
-    // Hero UPI edges connecting across DRUGS & FINANCIAL
-    { id: 'e1', source: 'post_001', target: 'raj.pay@oksbi', label: 'UPI PAYMENT', category: 'DRUGS' },
-    { id: 'e2', source: 'post_002', target: 'raj.pay@oksbi', label: 'MULE ESCROW', category: 'FINANCIAL' },
-    // Phone connects ARMS & DOCUMENTS & FINANCIAL
-    { id: 'e3', source: 'post_001', target: '9876543210', label: 'CALL FOR DRUGS' },
-    { id: 'e4', source: 'post_004', target: '9876543210', label: 'WHATSAPP ORDERS', category: 'DOCUMENTS' },
-    { id: 'e5', source: 'post_003', target: '9876543210', label: 'ARMS BROKER', category: 'ARMS' },
-    // Telegram handle connects DRUGS, DOCUMENTS & ARMS
-    { id: 'e6', source: 'post_001', target: '@seller_raj', label: 'CONTACT HANDLE', category: 'DRUGS' },
-    { id: 'e7', source: 'post_004', target: '@seller_raj', label: 'FORGE ADMIN', category: 'DOCUMENTS' },
-    { id: 'e8', source: 'post_005', target: '@seller_raj', label: 'BORDER PICKUP', category: 'DRUGS' },
-    // Crypto wallet connects ARMS and BORDER NARCOTICS
-    { id: 'e9', source: 'post_003', target: 'bc1qar...mdq', label: 'ARMS PAYMENT', category: 'ARMS' },
-    { id: 'e10', source: 'post_005', target: 'bc1qar...mdq', label: 'DRUG ESCROW', category: 'DRUGS' }
-  ]
-};
+export const ENTITY_GRAPH_DATA: { nodes: EntityNode[]; edges: EntityEdge[] } = { nodes: [], edges: [] };

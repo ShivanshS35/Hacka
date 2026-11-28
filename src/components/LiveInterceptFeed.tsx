@@ -13,8 +13,6 @@ interface LiveInterceptFeedProps {
   activeCategory: CrimeCategory | 'ALL';
   onSelectCategory: (cat: CrimeCategory | 'ALL') => void;
   onOpenUploadModal: () => void;
-  isSimulating: boolean;
-  onToggleSimulate: () => void;
 }
 
 /** Short note on why the AI did not classify a post (only shown when a key is saved). */
@@ -39,8 +37,6 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
   activeCategory,
   onSelectCategory,
   onOpenUploadModal,
-  isSimulating,
-  onToggleSimulate,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [minConfidence, setMinConfidence] = useState(0.7);   // 70% = the backend's flag threshold, so every flagged post shows by default
@@ -139,24 +135,6 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
 
         {/* Minimal Actions Bar */}
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sound.playClick();
-              onToggleSimulate();
-            }}
-            className={`flex-1 py-1.5 px-3 rounded-lg border text-xs font-sans font-medium flex items-center justify-center gap-2 transition-all ${
-              isSimulating
-                ? 'bg-cyan-500/10 border-cyan-500/30 text-cyan-300'
-                : 'bg-white/[0.02] border-white/[0.06] text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
-            }`}
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isSimulating ? 'bg-cyan-400 animate-ping' : 'bg-slate-600'
-              }`}
-            />
-            <span>Simulation {isSimulating ? 'Live' : 'Paused'}</span>
-          </button>
 
           <button
             onClick={() => {
