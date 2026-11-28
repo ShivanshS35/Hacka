@@ -11,7 +11,8 @@ from pathlib import Path
 from contextlib import closing
 from zoneinfo import ZoneInfo
 from typing import List, Dict, Any, Optional
-from fastapi import APIRouter, Depends, FastAPI, UploadFile, File, Form, HTTPException, WebSocket, WebSocketDisconnect, Header
+from fastapi import APIRouter, Depends, FastAPI, UploadFile, File, Form, HTTPException, Request, WebSocket, WebSocketDisconnect, Header
+import html
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator
@@ -415,8 +416,28 @@ class ChannelScanRequest(BaseModel):
 # -----------------
 # REST Endpoints
 # -----------------
+# Where the "Launch Web Command Center UI" button goes: PRAHARI_FRONTEND_URL, else the first non-localhost
+# CORS origin (the deployed site), else the local Vite dev server.
+def _frontend_url() -> str:
+    explicit = os.environ.get("PRAHARI_FRONTEND_URL", "").strip()
+    if explicit.startswith(("https://", "http://")):
+        return explicit.rstrip("/")
+    origins = _cors_origins()
+    deployed = [o for o in origins if not re.match(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$", o)]
+    return (deployed or origins or ["http://localhost:5173"])[0]
+
+
+# WebSocket address of this server as the visitor reached it (wss:// behind Render's HTTPS proxy).
+def _ws_url(request: Request) -> str:
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("host") or request.url.netloc
+    return f"{'wss' if proto == 'https' else 'ws'}://{host}/ws/stream"
+
+
 @app.get("/", response_class=HTMLResponse)
-def root_dashboard():
+def root_dashboard(request: Request):
+    frontend_url = html.escape(_frontend_url(), quote=True)
+    ws_url = html.escape(_ws_url(request))
     return f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -548,7 +569,7 @@ def root_dashboard():
     </head>
     <body>
       <div class="container">
-        <div class="badge"><span class="dot"></span> SYSTEM ONLINE · PORT 8000</div>
+        <div class="badge"><span class="dot"></span> SYSTEM ONLINE</div>
         <h1>PRAHARI // OSINT Engine</h1>
         <p>Hackathon prototype for cross-channel OSINT analysis. Synthetic examples are labeled in each record.</p>
 
@@ -568,7 +589,7 @@ def root_dashboard():
         </div>
 
         <div class="links">
-          <a class="btn btn-primary" href="http://localhost:5173" target="_blank">
+          <a class="btn btn-primary" href="{frontend_url}" target="_blank" rel="noopener">
             <span>Launch Web Command Center UI</span>
             <span>&rarr;</span>
           </a>
@@ -582,17 +603,17 @@ def root_dashboard():
           </a>
           <a class="btn" href="/api/feed">
             <span>Live Intercept Feed JSON Stream</span>
-            <span style="color:#64748B;">/api/feed</span>
+            <span style="color:#64748B;">/api/feed · login required</span>
           </a>
           <a class="btn" href="/api/graph">
             <span>Dynamic Entity Graph JSON</span>
-            <span style="color:#64748B;">/api/graph</span>
+            <span style="color:#64748B;">/api/graph · login required</span>
           </a>
         </div>
 
         <div class="footer">
           <span>RAJASTHAN POLICE · R4C HACKATHON 2026</span>
-          <span>WEBSOCKET: ws://localhost:8000/ws/stream</span>
+          <span>WEBSOCKET: {ws_url}</span>
         </div>
       </div>
     </body>

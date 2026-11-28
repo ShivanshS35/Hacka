@@ -12,6 +12,9 @@ services:
         value: 3.11.9
       - key: PRAHARI_CORS_ORIGINS
         value: http://localhost:5173,https://hacka-xi.vercel.app,https://prahari-osint.vercel.app
+      # Where the backend's landing page sends "Launch Web Command Center UI".
+      - key: PRAHARI_FRONTEND_URL
+        value: https://hacka-xi.vercel.app
       # Legacy shared token for scripts (acts as the SYSTEM admin account).
       - key: PRAHARI_API_TOKEN
         generateValue: true
