@@ -186,7 +186,7 @@ export const TacticalCursor: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 pointer-events-none z-[9999] overflow-hidden select-none"
+      className="fixed inset-0 pointer-events-none z-[2147483647] overflow-hidden select-none"
       style={{ willChange: 'transform' }}
     >
       {/* 1. EXPANDING RADAR SHOCKWAVES ON CLICK */}
