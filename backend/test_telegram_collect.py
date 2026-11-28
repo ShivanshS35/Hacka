@@ -237,3 +237,41 @@ def test_existing_watchlist_table_gets_new_columns(tmp_path):
         cols = {r[1] for r in conn.execute("PRAGMA table_info(watch_channels)")}
     assert {"last_message_id", "title", "about", "subscribers", "profile_json", "profile_at"} <= cols
     assert watchlist.last_message_id(db, "old_one") == 0
+
+
+def test_track_all_candidates_and_numeric_ids(monkeypatch):
+    u = _uid()
+    # three candidates: mentions in unflagged posts from a live channel
+    for i in range(3):
+        main.process_and_store_post(f"@cand_src_{u}", f"Good morning, also see t.me/cand{i}_{u} for news {u}{i}",
+                                    source_type="LIVE_TELEGRAM_PREVIEW", platform="TELEGRAM", log=False)
+    assert _channel(f"@cand0_{u}")["status"] == "CANDIDATE"
+    read = []
+
+    async def spy(handles=None, limit=watchlist.SCAN_BATCH):
+        read.append(list(handles or []))
+        return {}
+    monkeypatch.setattr(main.SCANNER, "run_cycle", spy)
+
+    assert _client_for("constable_ganganagar").post("/api/watchlist/approve-candidates", json={}).status_code == 403
+    one = service.post("/api/watchlist/approve-candidates", json={"handles": [f"@cand0_{u}"]}).json()
+    assert one["approved"] == [f"@cand0_{u}"] and _channel(f"@cand1_{u}")["status"] == "CANDIDATE"
+    monkeypatch.setattr(watchlist, "MAX_CHANNELS", 10_000)
+    res = _client_for("inspector_alwar").post("/api/watchlist/approve-candidates", json={}).json()
+    assert {f"@cand1_{u}", f"@cand2_{u}"} <= set(res["approved"]) and res["stillToReview"] == 0
+    assert res["readingStarted"] is True and f"cand1_{u}" in read[-1]
+    c = _channel(f"@cand2_{u}")
+    assert c["status"] == "ACTIVE" and c["live"] is True
+
+    # the cap is respected
+    for i in range(3):
+        main.process_and_store_post(f"@cap_src_{u}", f"hello see t.me/cap{i}_{u} {u}{i}", source_type="LIVE_TELEGRAM_PREVIEW",
+                                    platform="TELEGRAM", log=False)
+    tracked = sum(1 for ch in service.get("/api/watchlist").json()["channels"] if ch["status"] in ("ACTIVE", "PAUSED", "UNREACHABLE"))
+    monkeypatch.setattr(watchlist, "MAX_CHANNELS", tracked + 1)
+    capped = service.post("/api/watchlist/approve-candidates", json={}).json()
+    assert len(capped["approved"]) == 1 and capped["limitReached"] is True
+
+    parsed = watchlist.parse_channel_list("https://t.me/-1004460715242\nt.me/c/1003612816395/12\n-1003774194563\n@fine_name")
+    assert parsed["channels"] == ["fine_name"]
+    assert all("numeric channel ID" in s["reason"] for s in parsed["skipped"]) and len(parsed["skipped"]) == 3

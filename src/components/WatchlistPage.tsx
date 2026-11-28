@@ -107,6 +107,20 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
       } else say(r.error || 'Import failed', true);
     });
 
+  const trackAll = () => {
+    const n = watch?.counts.CANDIDATE ?? 0;
+    if (!n || !window.confirm(`Track all ${n} channel(s) waiting for review? Those with a public @username will be read live.`)) return;
+    run('track-all', async () => {
+      const r = await prahariApi.approveCandidates();
+      if (r.ok && r.result) {
+        const extra = r.result.limitReached ? ` ${r.result.stillToReview} left: the ${r.result.maxChannels}-channel limit is reached.` : '';
+        say(`Now tracking ${r.result.approved.length} more channel(s)${r.result.readingStarted ? '; reading them in the background' : ''}.${extra}`);
+        await load();
+        if (r.result.readingStarted) setTimeout(load, 20000);
+      } else say(r.error || 'Failed', true);
+    });
+  };
+
   const setLive = (c: WatchChannel, live: boolean) =>
     run(`${c.key}:live`, async () => {
       const r = await prahariApi.setWatchLive(c.key, live);
@@ -282,6 +296,16 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
                   {f !== 'ALL' && watch ? ` · ${watch.counts[f]}` : ''}
                 </button>
               ))}
+              {!!watch?.counts.CANDIDATE && (
+                <button
+                  onClick={trackAll}
+                  disabled={!!busy || !canManage}
+                  title={rankHint ?? 'Track every channel waiting for review'}
+                  className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded border border-emerald-500/50 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <Check className="h-3 w-3" /> {busy === 'track-all' ? 'TRACKING…' : `TRACK ALL ${watch.counts.CANDIDATE} TO REVIEW`}
+                </button>
+              )}
             </div>
             <ul className="space-y-1.5">
               {channels.map((c) => (

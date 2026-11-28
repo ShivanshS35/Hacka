@@ -512,6 +512,21 @@ export const prahariApi = {
     }
   },
 
+  /** Track every channel waiting for review (or the given ones); INSPECTOR+. Reading them starts on the server. */
+  async approveCandidates(handles?: string[]): Promise<{ ok: boolean; result?: { approved: string[]; stillToReview: number; limitReached: boolean; maxChannels: number; readingStarted: boolean }; error?: string }> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/watchlist/approve-candidates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(handles ? { handles } : {}),
+      });
+      if (!res.ok) return { ok: false, error: await errorText(res, 'Could not track the channels') };
+      return { ok: true, result: await res.json() };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
+    }
+  },
+
   async setWatchLive(key: string, live: boolean): Promise<{ ok: boolean; error?: string }> {
     try {
       const res = await apiFetch(`${API_BASE_URL}/watchlist/${encodeURIComponent(key)}/live`, {

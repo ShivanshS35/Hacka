@@ -1176,6 +1176,26 @@ def add_watch_channel(req: WatchAddRequest, officer: OfficerProfile = Depends(ge
     return row
 
 
+class ApproveCandidatesRequest(BaseModel):
+    handles: Optional[List[str]] = Field(default=None, max_length=500)
+
+
+# Track every channel waiting for review at once (INSPECTOR+), then start reading them in the background.
+@protected.post("/api/watchlist/approve-candidates")
+async def approve_watch_candidates(req: ApproveCandidatesRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Tracking all channels waiting for review")
+    result = watchlist.approve_candidates(DB_PATH, req.handles)
+    casework.log_event(DB_PATH, "WATCH_APPROVE_ALL", None, officer.actor(),
+                       {"approved": len(result["approved"]), "stillToReview": result["stillToReview"],
+                        "officer": officer.audit_meta()})
+    to_read = [k for k in result.pop("keys") if watchlist.clean_handle(k)]
+    started = bool(to_read) and not SCANNER.lock.locked()
+    if started:
+        asyncio.get_event_loop().create_task(SCANNER.run_cycle(to_read))
+    return {**result, "readingStarted": started}
+
+
 # Approve a candidate (ACTIVE), pause, or remove a channel. Removing needs INSPECTOR+.
 @protected.post("/api/watchlist/{handle}/status")
 def set_watch_status(handle: str, req: WatchStatusRequest, officer: OfficerProfile = Depends(get_current_officer)):

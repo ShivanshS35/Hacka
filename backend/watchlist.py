@@ -138,6 +138,11 @@ def parse_channel_list(text: str) -> Dict[str, Any]:
         line = raw.split("#", 1)[0].strip().strip(",;")
         if not line:
             continue
+        if re.search(r"(?:t|telegram)\.me/(?:c/|s/)?-?\d{5,}", line) or re.fullmatch(r"-?100\d{6,}", line):
+            skipped.append({"line": n, "value": line[:120], "reason": "numeric channel ID, not a public @username: "
+                            "Telegram only lets members read a channel by its number, and joining is not allowed. "
+                            "Ask for the channel's public t.me/<name> link instead"})
+            continue
         if _INVITE.search(line):
             skipped.append({"line": n, "value": line[:120], "reason": "private invite link: reading it would mean joining, so it is skipped"})
             continue
@@ -184,6 +189,30 @@ def add_channels_bulk(db_path: Path, handles: List[str], actor: str, reason: str
         conn.commit()
     return {"added": [f"@{h}" for h in added], "alreadyTracked": [f"@{h}" for h in already],
             "reactivated": [f"@{h}" for h in reactivated]}
+
+
+# Approve channels waiting for review (all of them, or the given ones): they become ACTIVE and are read live
+# (when they have an @username). Stops at MAX_CHANNELS. Returns the approved handles and how many were left.
+def approve_candidates(db_path: Path, only: Optional[List[str]] = None) -> Dict[str, Any]:
+    wanted = {channel_key(h) for h in only} if only else None
+    approved: List[str] = []
+    with closing(_connect(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        rows = conn.execute("SELECT handle FROM watch_channels WHERE status='CANDIDATE' ORDER BY added_at, handle").fetchall()
+        room = max(MAX_CHANNELS - _count_tracked(conn), 0)
+        for r in rows:
+            if wanted is not None and r["handle"] not in wanted:
+                continue
+            if len(approved) >= room:
+                break
+            conn.execute("UPDATE watch_channels SET status='ACTIVE', empty_reads=0, live=? WHERE handle=?",
+                         (1 if _is_handle(r["handle"]) else 0, r["handle"]))
+            approved.append(r["handle"])
+        left = conn.execute("SELECT COUNT(*) FROM watch_channels WHERE status='CANDIDATE'").fetchone()[0]
+        conn.commit()
+    return {"approved": [f"@{h}" if _is_handle(h) else h for h in approved], "keys": approved,
+            "stillToReview": left, "limitReached": left > 0 and wanted is None and len(approved) >= room,
+            "maxChannels": MAX_CHANNELS}
 
 
 # Last Telegram message id stored for a channel (0 = never read with the Telegram API).
