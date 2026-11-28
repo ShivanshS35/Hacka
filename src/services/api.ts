@@ -51,6 +51,13 @@ export interface WatchChannel {
   hasUsername: boolean;
   /** The server reads this channel's public preview on a schedule. */
   live: boolean;
+  /** From the Telegram API, when it is configured on the server. */
+  title: string | null;
+  about: string | null;
+  subscribers: number | null;
+  profile: { id: number; username: string | null; title: string; type: 'channel' | 'group'; createdAt: string | null; verified: boolean; scam: boolean; fake: boolean } | null;
+  profileAt: string | null;
+  lastMessageId: number;
   status: WatchStatus;
   source: 'DATASET' | 'LIVE' | 'MANUAL' | 'DISCOVERED';
   depth: number;
@@ -71,7 +78,7 @@ export interface WatchlistResponse {
   links: { from: string; to: string; kind: 'TME_LINK' | 'HANDLE' | 'FORWARDED_FROM'; posts: number; flaggedPosts: number }[];
   counts: Record<WatchStatus | 'LIVE', number>;
   limits: { maxDepth: number; maxChannels: number; intervalMinutes: number };
-  scanner: { backgroundScanner: boolean; intervalMinutes: number; busy: boolean; lastCycle: { finishedAt: string; channels: number; newPosts: number } | null };
+  scanner: { backgroundScanner: boolean; intervalMinutes: number; busy: boolean; collector: 'telegram_api' | 'public_preview'; lastCycle: { finishedAt: string; channels: number; newPosts: number } | null };
 }
 
 export type KeywordStrength = 'ALWAYS' | 'STRONG' | 'WEAK';
@@ -456,6 +463,19 @@ export const prahariApi = {
       return res.ok ? await res.json() : null;
     } catch {
       return null;
+    }
+  },
+
+  /** Upload a .txt list of channel links (INSPECTOR+); reading of the new channels starts on the server. */
+  async importChannelList(file: File): Promise<{ ok: boolean; result?: { added: string[]; alreadyTracked: string[]; reactivated: string[]; skipped: { line: number; value: string; reason: string }[]; readingStarted: boolean; collector: string }; error?: string }> {
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await apiFetch(`${API_BASE_URL}/watchlist/import-list`, { method: 'POST', body: form });
+      if (!res.ok) return { ok: false, error: await errorText(res, 'Could not import the list') };
+      return { ok: true, result: await res.json() };
+    } catch {
+      return { ok: false, error: 'Backend not reachable' };
     }
   },
 

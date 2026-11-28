@@ -67,9 +67,23 @@ export interface InterceptPost {
   sha256: string;
   views: number;
   verified: boolean;
-  sourceType?: 'LIVE_TELEGRAM_PREVIEW' | 'ANALYST_SUBMISSION' | 'UPLOADED_DATASET' | 'UPLOADED_IMAGE' | 'SYNTHETIC_DEMO' | 'LOCAL_ANALYSIS' | 'LEGACY_UNKNOWN' | 'DEMO';
+  sourceType?: 'TELEGRAM_API' | 'LIVE_TELEGRAM_PREVIEW' | 'ANALYST_SUBMISSION' | 'UPLOADED_DATASET' | 'UPLOADED_IMAGE' | 'SYNTHETIC_DEMO' | 'LOCAL_ANALYSIS' | 'LEGACY_UNKNOWN' | 'DEMO';
   sourceTimestamp?: string | null;
   sourceReference?: string | null;
+  /** Extra fields when the post was read through the official Telegram API. */
+  telegram?: {
+    messageId: number;
+    url: string;
+    views?: number | null;
+    forwards?: number | null;
+    replies?: number | null;
+    editedAt?: string | null;
+    mediaType?: string | null;
+    links?: string[];
+    mentions?: string[];
+    channelTitle?: string | null;
+    channelId?: number | null;
+  };
   capturedAtUtc?: string;
   sha256Scope?: string;
   evidenceDigest?: { note?: string; certified: false; status: string; hashAlgorithm: string; hashScope: string; packetHash: string; timestampUtc: string };

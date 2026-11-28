@@ -30,16 +30,22 @@ STATUSES = ("ACTIVE", "CANDIDATE", "PAUSED", "REMOVED", "UNREACHABLE")
 MAX_DEPTH = int(os.environ.get("PRAHARI_WATCH_MAX_DEPTH", "2"))
 MAX_CHANNELS = int(os.environ.get("PRAHARI_WATCH_MAX_CHANNELS", "200"))
 SCAN_INTERVAL_MIN = float(os.environ.get("PRAHARI_WATCH_INTERVAL_MINUTES", "15"))
-SCAN_BATCH = int(os.environ.get("PRAHARI_WATCH_BATCH", "12"))           # channels per cycle
+SCAN_BATCH = int(os.environ.get("PRAHARI_WATCH_BATCH", "40"))           # channels per cycle
 SCAN_GAP_SECONDS = float(os.environ.get("PRAHARI_WATCH_GAP_SECONDS", "3"))  # pause between channels (be polite)
 EMPTY_READS_BEFORE_UNREACHABLE = 2
 
 _HANDLE = re.compile(r"^[a-z][a-z0-9_]{3,31}$")
 _TME = re.compile(r"(?:https?://)?(?:www\.)?(?:t|telegram)\.me/(?:s/)?([A-Za-z][A-Za-z0-9_]{3,31})(?![A-Za-z0-9_])", re.I)
 _RESERVED = {"joinchat", "addstickers", "share", "proxy", "socks", "iv", "login", "setlanguage", "contact", "s"}
-_KIND_LABEL = {"TME_LINK": "t.me link", "HANDLE": "@handle mention", "FORWARDED_FROM": "forwarded from"}
+_KIND_LABEL = {"TME_LINK": "t.me link", "HANDLE": "@handle mention", "FORWARDED_FROM": "forwarded from",
+               "ABOUT_LINK": "link in channel description"}
+_INVITE = re.compile(r"(?:t|telegram)\.me/(?:\+|joinchat/)([A-Za-z0-9_\-]+)", re.I)
+MAX_LIST_LINES = 500
 # Source types whose channel is a real Telegram channel worth tracking (not analyst notes or demo seeds).
-_TRACKED_SOURCES = {"UPLOADED_DATASET": "DATASET", "LIVE_TELEGRAM_PREVIEW": "LIVE"}
+_TRACKED_SOURCES = {"UPLOADED_DATASET": "DATASET", "LIVE_TELEGRAM_PREVIEW": "LIVE", "TELEGRAM_API": "LIVE"}
+# Columns added after the first release; created on existing databases at start-up.
+_LATER_COLUMNS = {"last_message_id": "INTEGER NOT NULL DEFAULT 0", "title": "TEXT", "about": "TEXT",
+                  "subscribers": "INTEGER", "profile_json": "TEXT", "profile_at": "TEXT"}
 
 
 def _now() -> str:
@@ -113,7 +119,111 @@ def init_tables(db_path: Path) -> None:
         );
         CREATE INDEX IF NOT EXISTS ix_mentions_to ON channel_mentions(to_channel);
         """)
+        have = {r["name"] for r in conn.execute("PRAGMA table_info(watch_channels)")}
+        for col, ddl in _LATER_COLUMNS.items():
+            if col not in have:
+                conn.execute(f"ALTER TABLE watch_channels ADD COLUMN {col} {ddl}")
         conn.commit()
+
+
+# Parse an uploaded list (one channel per line: t.me links, @names or bare names; # starts a comment).
+# Returns the valid @usernames (deduplicated, in order) and the lines that were skipped, with the reason.
+def parse_channel_list(text: str) -> Dict[str, Any]:
+    channels: List[str] = []
+    skipped: List[Dict[str, Any]] = []
+    lines = (text or "").splitlines()
+    if len(lines) > MAX_LIST_LINES:
+        raise ValueError(f"The list has {len(lines)} lines; the limit is {MAX_LIST_LINES}")
+    for n, raw in enumerate(lines, start=1):
+        line = raw.split("#", 1)[0].strip().strip(",;")
+        if not line:
+            continue
+        if _INVITE.search(line):
+            skipped.append({"line": n, "value": line[:120], "reason": "private invite link: reading it would mean joining, so it is skipped"})
+            continue
+        found = [clean_handle(m.group(0)) for m in _TME.finditer(line)]
+        if not found:
+            found = [clean_handle(m) for m in re.findall(r"(?<![\w.])@[A-Za-z][A-Za-z0-9_]{3,31}", line)]
+        if not found:
+            # bare names only when the line is nothing but names ("alpha_channel, beta_channel"), never prose
+            parts = [x.strip() for x in re.split(r"[,;]+", line) if x.strip()]
+            if parts and all(not re.search(r"\s", x) for x in parts):
+                found = [clean_handle(x) for x in parts]
+                if not all(found):
+                    found = []
+        found = [h for h in found if h]
+        if not found:
+            skipped.append({"line": n, "value": line[:120], "reason": "not a public channel link or @username"})
+            continue
+        for h in found:
+            if h not in channels:
+                channels.append(h)
+    return {"channels": channels, "skipped": skipped}
+
+
+# Add many channels at once (officer upload). Existing active ones are left as they are.
+def add_channels_bulk(db_path: Path, handles: List[str], actor: str, reason: str) -> Dict[str, List[str]]:
+    added, already, reactivated = [], [], []
+    with closing(_connect(db_path)) as conn:
+        for h in handles:
+            row = _get(conn, h)
+            if row and row["status"] == "ACTIVE":
+                if not row["live"]:
+                    conn.execute("UPDATE watch_channels SET live=1, empty_reads=0 WHERE handle=?", (h,))
+                    reactivated.append(h)
+                else:
+                    already.append(h)
+            elif row:
+                conn.execute("UPDATE watch_channels SET status='ACTIVE', live=1, empty_reads=0, reason=? WHERE handle=?",
+                             (reason[:300], h))
+                reactivated.append(h)
+            else:
+                conn.execute("INSERT INTO watch_channels (handle, status, source, depth, reason, added_by, added_at, live) "
+                             "VALUES (?, 'ACTIVE', 'MANUAL', 0, ?, ?, ?, 1)", (h, reason[:300], actor, _now()))
+                added.append(h)
+        conn.commit()
+    return {"added": [f"@{h}" for h in added], "alreadyTracked": [f"@{h}" for h in already],
+            "reactivated": [f"@{h}" for h in reactivated]}
+
+
+# Last Telegram message id stored for a channel (0 = never read with the Telegram API).
+def last_message_id(db_path: Path, handle: str) -> int:
+    with closing(_connect(db_path)) as conn:
+        row = _get(conn, handle)
+    return int(row["last_message_id"] or 0) if row else 0
+
+
+# Store the channel profile from the Telegram API, remember the newest message read, and follow links in the
+# description (an "about" link from a channel with flagged posts is followed automatically, else reviewed).
+def save_profile(db_path: Path, handle: str, profile: Dict[str, Any], newest_message_id: int) -> List[Dict[str, Any]]:
+    import json
+    changes: List[Dict[str, Any]] = []
+    with closing(_connect(db_path)) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = _get(conn, handle)
+        if row is None:
+            conn.rollback()
+            return changes
+        conn.execute("UPDATE watch_channels SET title=?, about=?, subscribers=?, profile_json=?, profile_at=?, "
+                     "last_message_id=MAX(last_message_id, ?), display=COALESCE(display, ?) WHERE handle=?",
+                     (profile.get("title"), (profile.get("about") or "")[:2000] or None, profile.get("subscribers"),
+                      json.dumps(profile, ensure_ascii=False, default=str), _now(), int(newest_message_id or 0),
+                      profile.get("title"), handle))
+        suspicious = row["flagged_seen"] > 0
+        for m in _TME.finditer(profile.get("about") or ""):
+            to = clean_handle(m.group(1))
+            if not to or to == handle:
+                continue
+            conn.execute("INSERT OR IGNORE INTO channel_mentions (from_channel, to_channel, post_id, kind, flagged, created_at) "
+                         "VALUES (?,?,?,?,?,?)", (handle, to, f"about:{handle}", "ABOUT_LINK", 1 if suspicious else 0, _now()))
+            if _get(conn, to) is None:
+                status = "ACTIVE" if suspicious and row["depth"] < MAX_DEPTH and _count_tracked(conn) < MAX_CHANNELS else "CANDIDATE"
+                conn.execute("INSERT INTO watch_channels (handle, status, source, depth, discovered_from, reason, added_by, "
+                             "added_at, live) VALUES (?,?, 'DISCOVERED', ?, ?, ?, 'auto-discovery', ?, ?)",
+                             (to, status, row["depth"] + 1, handle, f"link in the description of @{handle}", _now(), row["live"]))
+                changes.append({"handle": to, "status": status, "from": handle, "postId": None, "kind": "ABOUT_LINK"})
+        conn.commit()
+    return changes
 
 
 def _get(conn: sqlite3.Connection, handle: str) -> Optional[sqlite3.Row]:
@@ -241,7 +351,14 @@ def _public(r: Optional[sqlite3.Row]) -> Optional[Dict[str, Any]]:
         return None
     is_handle = _is_handle(r["handle"])
     label = lambda k: (f"@{k}" if _is_handle(k) else k) if k else None  # noqa: E731
+    import json
+    try:
+        profile = json.loads(r["profile_json"]) if r["profile_json"] else None
+    except ValueError:
+        profile = None
     return {"handle": label(r["handle"]), "key": r["handle"], "displayName": r["display"] or None,
+            "title": r["title"], "about": r["about"], "subscribers": r["subscribers"], "profile": profile,
+            "profileAt": r["profile_at"], "lastMessageId": r["last_message_id"],
             "hasUsername": is_handle, "live": bool(r["live"]),
             "status": r["status"], "source": r["source"], "depth": r["depth"],
             "discoveredFrom": label(r["discovered_from"]),
@@ -304,9 +421,16 @@ class Scanner:
     def __init__(self, db_path: Path, scan_one: ScanOne):
         self.db_path, self.scan_one = db_path, scan_one
         self.task: Optional[asyncio.Task] = None
-        self.lock = asyncio.Lock()
+        self._lock: Optional[asyncio.Lock] = None
         self.last_cycle: Optional[Dict[str, Any]] = None
         self.running = False
+
+    # Created on first use inside the server's event loop (Python 3.9 binds a Lock to the loop current at creation).
+    @property
+    def lock(self) -> asyncio.Lock:
+        if self._lock is None:
+            self._lock = asyncio.Lock()
+        return self._lock
 
     # Read up to `limit` due channels now (one cycle). Safe to call from an endpoint ("Scan now").
     async def run_cycle(self, handles: Optional[List[str]] = None, limit: int = SCAN_BATCH) -> Dict[str, Any]:
@@ -356,4 +480,4 @@ class Scanner:
 
     def status(self) -> Dict[str, Any]:
         return {"backgroundScanner": self.running, "intervalMinutes": SCAN_INTERVAL_MIN, "batch": SCAN_BATCH,
-                "lastCycle": self.last_cycle, "busy": self.lock.locked()}
+                "lastCycle": self.last_cycle, "busy": self._lock is not None and self._lock.locked()}

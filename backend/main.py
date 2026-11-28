@@ -23,6 +23,7 @@ from classifier import classify_text, detect_direction
 import casework
 import complaints
 import keywords
+import telegram_api
 import watchlist
 import dispatch
 import evidence
@@ -64,6 +65,7 @@ def _officer(value: Any) -> OfficerProfile:
 MAX_DATASET_BYTES = 20 * 1024 * 1024         # /api/ingest/file (PS02 exports need up to 20 MB)
 MAX_MULTIPART_OVERHEAD = 64 * 1024           # form fields + multipart boundaries around the file
 _UPLOAD_LIMITS = {"/api/ingest/file": MAX_DATASET_BYTES, "/api/ingest/image": images.MAX_IMAGE_BYTES,
+                  "/api/watchlist/import-list": 256 * 1024,
                   "/api/complaints/upload": 5 * MAX_DATASET_BYTES}   # several complaint CSVs per request
 
 
@@ -1040,14 +1042,60 @@ async def dispatch_dossier(post_id: str, req: DispatchRequest, officer: OfficerP
 # -----------------
 # Channel watchlist (live tracking + auto-discovery)
 # -----------------
-# Read one watched channel's public preview and ingest its new posts (used by the scanner and "Scan now").
+# Read one watched channel and ingest its new posts (used by the scanner and "Scan now"): through the official
+# Telegram API when it is configured (profile + full message metadata), else through the public t.me/s preview.
 async def _scan_watched_channel(handle: str) -> Dict[str, Any]:
+    if telegram_api.configured():
+        return await _scan_with_telegram_api(handle)
     try:
         scraped = await scrape_public_telegram_channel(handle, limit=20)
     except TelegramPreviewError as exc:
         return {"new": 0, "duplicates": 0, "read": 0, "error": str(exc)[:120]}
     new, dups = await _ingest_scraped(scraped, None, actor="watchlist-scanner")
     return {"new": len(new), "duplicates": dups, "read": len(scraped)}
+
+
+# Telegram API read: messages newer than the last one stored (newest PRAHARI_TG_MAX_MESSAGES on the first read),
+# each stored with its t.me link, views, forwards, replies, author, forward origin and media type; then the profile.
+async def _scan_with_telegram_api(handle: str) -> Dict[str, Any]:
+    try:
+        out = await telegram_api.COLLECTOR.fetch(handle, min_id=watchlist.last_message_id(DB_PATH, handle))
+    except telegram_api.CollectorError as exc:
+        return {"new": 0, "duplicates": 0, "read": 0, "error": str(exc)[:160]}
+    profile, new, dups = out["profile"], [], 0
+    for m in out["messages"]:
+        rec = process_and_store_post(
+            channel=f"@{profile.get('username') or handle}",
+            raw_text=m["text"],
+            views=str(m.get("views") or 0),
+            source_type="TELEGRAM_API",
+            source_timestamp=m["date"],
+            source_reference=m["url"],
+            classification=await asyncio.to_thread(hybrid_classify, m["text"], None),
+            entities=await asyncio.to_thread(extract_entities, m["text"]),
+            platform="TELEGRAM",
+            actor="telegram-api-collector",
+            log=False,
+            meta={"author": m.get("author"), "forwardedFrom": m.get("forwardedFrom"),
+                  "channelSubscribers": str(profile["subscribers"]) if profile.get("subscribers") else None,
+                  "telegram": {"messageId": m["messageId"], "url": m["url"], "views": m.get("views"),
+                               "forwards": m.get("forwards"), "replies": m.get("replies"), "editedAt": m.get("editedAt"),
+                               "mediaType": m.get("mediaType"), "links": m.get("links"), "mentions": m.get("mentions"),
+                               "channelTitle": profile.get("title"), "channelId": profile.get("id")}},
+        )
+        if rec.get("duplicate"):
+            dups += 1
+        else:
+            new.append(rec)
+            await broadcast_new_intercept(rec)
+    newest = max((m["messageId"] for m in out["messages"]), default=0)
+    for change in watchlist.save_profile(DB_PATH, handle, profile, newest):
+        casework.log_event(DB_PATH, "WATCH_DISCOVERED", None, "auto-discovery",
+                           {"channel": f"@{change['handle']}", "status": change["status"],
+                            "mentionedBy": f"@{change['from']}", "kind": change["kind"]})
+    # a channel with only photos still "exists": count it as read so it is not marked unreachable
+    read = len(out["messages"]) or (1 if out.get("skippedMediaOnly") or profile else 0)
+    return {"new": len(new), "duplicates": dups, "read": read, "mediaOnlySkipped": out.get("skippedMediaOnly", 0)}
 
 
 SCANNER = watchlist.Scanner(DB_PATH, _scan_watched_channel)
@@ -1079,7 +1127,39 @@ class WatchLiveRequest(BaseModel):
 # Tracked channels, how each was found (mention trail), and the scanner's last run.
 @protected.get("/api/watchlist")
 def get_watchlist():
-    return {**watchlist.list_channels(DB_PATH), "scanner": SCANNER.status()}
+    collector = "telegram_api" if telegram_api.configured() else "public_preview"
+    return {**watchlist.list_channels(DB_PATH), "scanner": {**SCANNER.status(), "collector": collector}}
+
+
+# Upload a .txt list of channels (one t.me link or @name per line; INSPECTOR+). They are tracked and read live,
+# and a background read of the new ones starts at once. Private invite links are skipped (reading = joining).
+@protected.post("/api/watchlist/import-list")
+async def import_channel_list(file: UploadFile = File(...), reason: str = Form(""),
+                              officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    require_rank(officer, "INSPECTOR", "Importing a channel list")
+    raw = await file.read(256 * 1024 + 1)
+    if len(raw) > 256 * 1024:
+        raise HTTPException(status_code=413, detail="Channel list exceeds 256 KB")
+    try:
+        parsed = watchlist.parse_channel_list(raw.decode("utf-8-sig"))
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="The list must be a UTF-8 text file")
+    except ValueError as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    if not parsed["channels"]:
+        raise HTTPException(status_code=422, detail="No public channel links or @usernames found in the file")
+    note = _str(reason).strip() or f"from list {file.filename or 'upload'}"
+    result = watchlist.add_channels_bulk(DB_PATH, parsed["channels"], officer.actor(), note)
+    casework.log_event(DB_PATH, "WATCH_IMPORT_LIST", None, officer.actor(),
+                       {"filename": file.filename, "channels": len(parsed["channels"]), "added": len(result["added"]),
+                        "skipped": len(parsed["skipped"]), "officer": officer.audit_meta()})
+    to_read = [h.lstrip("@") for h in result["added"] + result["reactivated"]]
+    started = bool(to_read) and not SCANNER.lock.locked()
+    if started:
+        asyncio.get_event_loop().create_task(SCANNER.run_cycle(to_read))
+    return {**result, "skipped": parsed["skipped"], "readingStarted": started,
+            "collector": "telegram_api" if telegram_api.configured() else "public_preview"}
 
 
 # Add a public channel to live tracking by hand.

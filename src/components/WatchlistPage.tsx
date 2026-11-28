@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Check, ExternalLink, Lightbulb, Pause, Play, Plus, Radar, RefreshCw, Tags, Trash2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Check, ExternalLink, FileUp, Lightbulb, Pause, Play, Plus, Radar, RefreshCw, Tags, Trash2, X } from 'lucide-react';
 import {
   prahariApi,
   type CustomKeyword,
@@ -44,6 +44,8 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
   const [retro, setRetro] = useState<RetroHunt | null>(null);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [listResult, setListResult] = useState<{ added: string[]; alreadyTracked: string[]; reactivated: string[]; skipped: { line: number; value: string; reason: string }[]; readingStarted: boolean } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => subscribeAccessToken(() => setOfficer(getOfficer())), []);
   const canManage = hasRank(officer, 'INSPECTOR');
@@ -92,6 +94,17 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
       const r = await prahariApi.setWatchStatus(c.key, status);
       if (r.ok) await load();
       else say(r.error || 'Failed', true);
+    });
+
+  const importList = (file: File) =>
+    run('import-list', async () => {
+      const r = await prahariApi.importChannelList(file);
+      if (r.ok && r.result) {
+        setListResult(r.result);
+        say(`${r.result.added.length} channel(s) added from ${file.name}${r.result.readingStarted ? '; reading them now in the background' : ''}.`);
+        await load();
+        if (r.result.readingStarted) setTimeout(load, 20000);
+      } else say(r.error || 'Import failed', true);
     });
 
   const setLive = (c: WatchChannel, live: boolean) =>
@@ -168,11 +181,18 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
                 onClick={() => scan()}
                 disabled={!!busy || !watch}
                 className={`${smallBtn} ml-auto border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/10`}
-                title="Read the public Telegram preview of the channels that are due now"
+                title="Read the live channels that are due now"
               >
                 <RefreshCw className={`h-3 w-3 ${busy === 'scan:all' ? 'animate-spin' : ''}`} /> SCAN DUE NOW
               </button>
             </header>
+            <p className="mb-1.5 text-[10px] font-mono">
+              {watch?.scanner.collector === 'telegram_api' ? (
+                <span className="text-emerald-300">● Reading through the official Telegram API: profile, full history, views, forwards, replies, authors</span>
+              ) : (
+                <span className="text-amber-300">● Reading the public web preview (t.me/s): latest ~20 posts per channel. Set the Telegram API keys on the server for full data.</span>
+              )}
+            </p>
             <p className="mb-2 text-[10px] leading-relaxed text-slate-500">
               Every channel in imported data is tracked. When a tracked channel posts a flagged message that mentions another channel
               (t.me link, @mention or forward), that channel is added automatically, up to {watch?.limits.maxDepth ?? 2} hops away; mentions
@@ -193,7 +213,44 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
               <button type="submit" disabled={!newHandle.trim() || !!busy} className={`${smallBtn} border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10`}>
                 <Plus className="h-3 w-3" /> TRACK
               </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".txt,text/plain"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) importList(f);
+                  e.target.value = '';
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                disabled={!!busy || !canManage}
+                title={rankHint ?? 'Upload a .txt file with one t.me link or @channel per line'}
+                className={`${smallBtn} border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10`}
+              >
+                <FileUp className="h-3 w-3" /> {busy === 'import-list' ? 'IMPORTING…' : 'IMPORT LIST (.txt)'}
+              </button>
             </form>
+            {listResult && (
+              <div className="mt-2 rounded-lg border border-cyan-500/30 bg-cyan-500/[0.06] p-2 text-[10px] font-mono text-cyan-100">
+                <div className="flex justify-between">
+                  <span>
+                    {listResult.added.length} added · {listResult.reactivated.length} switched to live · {listResult.alreadyTracked.length} already tracked · {listResult.skipped.length} skipped
+                  </span>
+                  <button onClick={() => setListResult(null)} aria-label="Close"><X className="h-3 w-3" /></button>
+                </div>
+                {listResult.skipped.length > 0 && (
+                  <ul className="mt-1 max-h-24 overflow-y-auto text-amber-200/90">
+                    {listResult.skipped.map((sk) => (
+                      <li key={sk.line}>line {sk.line}: {sk.value} ({sk.reason})</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
 
           <div className={card}>
@@ -227,6 +284,10 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
                     )}
                     <span className={`px-1.5 py-px rounded border text-[9px] font-mono ${STATUS_STYLE[c.status] ?? ''}`}>{c.status === 'CANDIDATE' ? 'TO REVIEW' : c.status}</span>
                     <span className="text-[9px] font-mono text-slate-500">{SOURCE_LABEL[c.source]}{c.depth ? ` · hop ${c.depth}` : ''}</span>
+                    {c.subscribers != null && <span className="text-[9px] font-mono text-slate-400">· {c.subscribers.toLocaleString('en-IN')} {c.profile?.type === 'group' ? 'members' : 'subscribers'}</span>}
+                    {c.profile?.scam && <span className="px-1 rounded bg-rose-500/20 text-[9px] font-mono text-rose-200">TELEGRAM: SCAM</span>}
+                    {c.profile?.fake && <span className="px-1 rounded bg-rose-500/20 text-[9px] font-mono text-rose-200">TELEGRAM: FAKE</span>}
+                    {c.profile?.verified && <span className="px-1 rounded bg-sky-500/20 text-[9px] font-mono text-sky-200">VERIFIED</span>}
                     <span className="text-[9px] font-mono text-slate-500">· {c.postsSeen} posts · <span className={c.flaggedSeen ? 'text-rose-300' : ''}>{c.flaggedSeen} flagged</span></span>
                     <div className="ml-auto flex gap-1">
                       {c.status === 'CANDIDATE' && (
@@ -264,6 +325,13 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
                       </button>
                     </div>
                   </div>
+                  {(c.title || c.about) && (
+                    <p className="mt-1 text-[10px] text-slate-400 leading-snug">
+                      {c.title && <span className="text-slate-300">{c.title}</span>}
+                      {c.about && <span className="text-slate-500"> · {c.about.slice(0, 160)}{c.about.length > 160 ? '…' : ''}</span>}
+                      {c.profile?.createdAt && <span className="text-slate-600"> · created {new Date(c.profile.createdAt).toLocaleDateString('en-IN')}</span>}
+                    </p>
+                  )}
                   {(c.discoveredFrom || c.lastResult || c.reason) && (
                     <p className="mt-1 text-[10px] text-slate-500 font-mono leading-snug">
                       {c.discoveredFrom && (

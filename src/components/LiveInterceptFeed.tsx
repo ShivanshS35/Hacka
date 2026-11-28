@@ -94,6 +94,7 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
   };
 
   const sourceLabel = (source?: InterceptPost['sourceType']) => ({
+    TELEGRAM_API: 'Telegram API',
     LIVE_TELEGRAM_PREVIEW: 'Telegram preview',
     ANALYST_SUBMISSION: 'Analyst submission',
     UPLOADED_DATASET: 'Uploaded dataset',
