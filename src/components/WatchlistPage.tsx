@@ -73,6 +73,24 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
     return () => clearInterval(t);
   }, [load]);
 
+  // Refresh as channels finish reading (batch scans and the background scanner report on the live stream),
+  // at most once every 2 s so a 50-channel batch does not cause 50 reloads.
+  const reloadTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const off = prahariApi.onScanProgress((e) => {
+      if (e.type === 'CHANNEL_STATUS' && e.status === 'scanning') return;
+      if (reloadTimer.current !== null) return;
+      reloadTimer.current = window.setTimeout(() => {
+        reloadTimer.current = null;
+        load();
+      }, 2000);
+    });
+    return () => {
+      off();
+      if (reloadTimer.current !== null) window.clearTimeout(reloadTimer.current);
+    };
+  }, [load]);
+
   const say = (text: string, error = false) => {
     setMsg({ text, error });
     if (!error) sound.playSuccessChime();

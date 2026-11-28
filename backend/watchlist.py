@@ -22,7 +22,7 @@ import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 log = logging.getLogger("prahari.watchlist")
 
@@ -440,6 +440,15 @@ def record_scan(db_path: Path, handle: str, result: str, empty: bool) -> None:
         conn.commit()
 
 
+# Text stored as a channel's last result, and whether the read counts as empty (towards UNREACHABLE).
+def scan_result_text(out: Dict[str, Any]) -> Tuple[str, bool]:
+    if out.get("error"):
+        return f"error: {out['error']}", True
+    if out.get("read", 0) == 0:
+        return "no posts in public preview (private, renamed, or a person's account)", True
+    return f"{out['new']} new, {out['duplicates']} already stored", False
+
+
 ScanOne = Callable[[str], Awaitable[Dict[str, Any]]]
 
 
@@ -474,13 +483,7 @@ class Scanner:
                     out = await self.scan_one(h)
                 except Exception as exc:   # one bad channel must not stop the cycle
                     out = {"new": 0, "duplicates": 0, "read": 0, "error": type(exc).__name__}
-                if out.get("error"):
-                    result, empty = f"error: {out['error']}", True
-                elif out.get("read", 0) == 0:
-                    result, empty = "no posts in public preview (private, renamed, or a person's account)", True
-                else:
-                    result, empty = f"{out['new']} new, {out['duplicates']} already stored", False
-                record_scan(self.db_path, h, result, empty)
+                record_scan(self.db_path, h, *scan_result_text(out))
                 results.append({"handle": f"@{h}", **out})
             self.last_cycle = {"startedAt": started, "finishedAt": _now(), "channels": len(todo),
                                "newPosts": sum(r.get("new", 0) for r in results), "results": results}

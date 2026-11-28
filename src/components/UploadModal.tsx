@@ -16,6 +16,7 @@ import {
 import { InterceptPost, Platform } from '../types';
 import { PLATFORMS } from './MetaBadges';
 import { prahariApi } from '../services/api';
+import { BatchChannelScanner } from './BatchChannelScanner';
 import { sound } from '../utils/audio';
 import { classifyText, generateSHA256 } from '../utils/detectionEngine';
 
@@ -257,34 +258,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       setImageText('');
     } catch (err) {
       setStatusMessage(err instanceof Error ? err.message : 'Image upload failed.');
-    } finally {
-      setIsProcessing(false);
-    }
-  };
-
-  // 1. Live Telegram Channel Scraping
-  const handleScanChannel = async () => {
-    if (!channelInput.trim()) return;
-    setIsProcessing(true);
-    setStatusMessage(`Connecting to Telegram public preview for @${channelInput.trim()}...`);
-
-    try {
-      sound.playClick();
-      const res = await prahariApi.scanChannel({ channel: channelInput.trim(), limit: 8 });
-      if (res && res.intercepts && res.intercepts.length > 0) {
-        sound.playSuccessChime();
-        onIngestPosts(res.intercepts);
-        setSuccessCount(res.intercepts.length);
-        setTimeout(() => {
-          setSuccessCount(null);
-          setStatusMessage(null);
-          onClose();
-        }, 1500);
-      } else {
-        throw new Error('No public messages found');
-      }
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Telegram preview request failed. No live posts were collected.');
     } finally {
       setIsProcessing(false);
     }
@@ -537,7 +510,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         {/* Mode Selector Tabs */}
         <div className="px-4 pt-3 pb-2 bg-white/[0.01] border-b border-white/[0.06] flex items-center gap-2 overflow-x-auto text-xs">
           {[
-            { key: 'CHANNEL', label: 'Telegram Scraper', icon: Radio },
+            { key: 'CHANNEL', label: 'Telegram Channels', icon: Radio },
             { key: 'TEXT', label: 'Raw Slang Scanner', icon: Send },
             { key: 'FILE', label: 'CSV / JSON Export', icon: Upload },
             { key: 'IMAGE', label: 'Screenshot / Image', icon: ImageIcon },
@@ -580,48 +553,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           ) : (
             <>
               {/* TAB 1: LIVE TELEGRAM CHANNEL SCRAPER */}
-              {activeMode === 'CHANNEL' && (
-                <div className="space-y-3">
-                  <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-1.5">
-                    <div className="text-slate-300 font-medium flex items-center gap-2">
-                      <Radio className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Live Public Telegram Channel Scraper</span>
-                    </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Scrapes live broadcast posts via Telegram's open public web preview endpoint (<code className="text-cyan-300">https://t.me/s/channel</code>). No phone number or login credentials required!
-                    </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-[11px] text-slate-400 font-mono">
-                      TELEGRAM CHANNEL HANDLE OR LINK:
-                    </label>
-                    <div className="flex items-center gap-2">
-                      <div className="relative flex-1">
-                        <span className="absolute left-3 top-2.5 text-slate-500 font-mono text-xs">
-                          t.me/
-                        </span>
-                        <input
-                          type="text"
-                          value={channelInput}
-                          onChange={(e) => setChannelInput(e.target.value)}
-                          placeholder="public channel username"
-                          className="w-full pl-14 pr-3 py-2 bg-[#070A10] border border-white/[0.08] focus:border-cyan-500/50 rounded-xl text-white text-xs font-mono focus:outline-none"
-                        />
-                      </div>
-                      <button
-                        onClick={handleScanChannel}
-                        disabled={isProcessing || !channelInput.trim()}
-                        className="bg-cyan-400 hover:bg-cyan-300 disabled:opacity-50 text-slate-950 px-4 py-2 rounded-xl font-semibold flex items-center gap-1.5 transition-all shadow-[0_0_12px_rgba(34,211,238,0.25)] shrink-0"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        <span>{isProcessing ? 'Scraping...' : 'Live Scrape & Scan'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                </div>
-              )}
+              {activeMode === 'CHANNEL' && <BatchChannelScanner />}
 
               {/* TAB 2: RAW TEXT SLANG SCANNER */}
               {activeMode === 'TEXT' && (

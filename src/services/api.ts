@@ -158,6 +158,32 @@ export function setAnalystName(name: string): void {
   }
 }
 
+export interface BatchScanStart {
+  batchId: string;
+  accepted: number;
+  channels: string[];
+  skippedPrivate: string[];
+  skippedInvalid: string[];
+  status: 'SCANNING';
+  collector: 'telegram_api' | 'public_preview';
+}
+
+export type ScanProgressEvent =
+  | {
+      type: 'CHANNEL_STATUS';
+      channel: string;
+      status: 'scanning' | 'active' | 'empty' | 'error';
+      batchId: string | null;
+      source: 'batch' | 'watchlist';
+      new: number;
+      duplicates: number;
+      read: number;
+      error: string | null;
+    }
+  | { type: 'BATCH_DONE'; batchId: string; channels: number; newPosts: number; failed: string[] };
+
+const scanProgressListeners = new Set<(event: ScanProgressEvent) => void>();
+
 export const prahariApi = {
   /**
    * Check if the real Python backend is running
@@ -266,6 +292,31 @@ export const prahariApi = {
     });
     if (!res.ok) throw new Error(`Channel scan failed (${res.status})`);
     return await res.json();
+  },
+
+  /**
+   * Scan up to 50 public channels in the background. Returns at once; posts arrive on the live stream and
+   * per-channel progress arrives through onScanProgress().
+   */
+  async scanBatch(channels: string[], limit = 10): Promise<BatchScanStart> {
+    const res = await apiFetch(`${API_BASE_URL}/scan/batch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ channels, limit }),
+    });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body?.detail ? String(body.detail) : `Batch scan failed (${res.status})`);
+    }
+    return await res.json();
+  },
+
+  /** Listen for channel progress and batch summaries from the live stream; returns an unsubscribe function. */
+  onScanProgress(listener: (event: ScanProgressEvent) => void): () => void {
+    scanProgressListeners.add(listener);
+    return () => {
+      scanProgressListeners.delete(listener);
+    };
   },
 
   /**
@@ -719,6 +770,8 @@ export const prahariApi = {
             const data = JSON.parse(event.data);
             if (data.type === 'NEW_INTERCEPT' && data.data) {
               onNewIntercept(data.data as InterceptPost);
+            } else if (data.type === 'CHANNEL_STATUS' || data.type === 'BATCH_DONE') {
+              scanProgressListeners.forEach((l) => l(data as ScanProgressEvent));
             }
           } catch (err) {
             console.error('[Prahari Stream] Parse error:', err);

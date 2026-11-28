@@ -7,6 +7,7 @@ import sqlite3
 import csv
 import io
 import os
+import logging
 from pathlib import Path
 from contextlib import closing
 from zoneinfo import ZoneInfo
@@ -29,6 +30,8 @@ import dispatch
 import evidence
 import images
 from sign import StationSigner
+
+log = logging.getLogger("prahari")
 from gemini_classifier import hybrid_classify, self_test as gemini_self_test
 from extractor import extract_entities, generate_sha256
 from graph_engine import DynamicEntityGraph
@@ -404,6 +407,10 @@ class StatusRequest(BaseModel):
 
 class ChannelScanRequest(BaseModel):
     channel: str = Field(min_length=1, max_length=256)
+    limit: int = Field(default=10, ge=1, le=50)
+
+class BatchScanRequest(BaseModel):
+    channels: List[str] = Field(min_length=1, max_length=200)
     limit: int = Field(default=10, ge=1, le=50)
 
 # -----------------
@@ -1070,7 +1077,116 @@ async def _scan_with_telegram_api(handle: str) -> Dict[str, Any]:
     return {"new": len(new), "duplicates": dups, "read": read, "mediaOnlySkipped": out.get("skippedMediaOnly", 0)}
 
 
-SCANNER = watchlist.Scanner(DB_PATH, _scan_watched_channel)
+# The background scanner also reports each channel it finishes on the live stream.
+async def _scan_watched_channel_reporting(handle: str) -> Dict[str, Any]:
+    await broadcast_channel_status(handle, "scanning", source="watchlist")
+    out = await _scan_watched_channel(handle)
+    await broadcast_channel_status(handle, _status_of(out), out, source="watchlist")
+    return out
+
+
+SCANNER = watchlist.Scanner(DB_PATH, _scan_watched_channel_reporting)
+
+
+# -----------------
+# Batch scan: up to 50 public channels at once, streamed live
+# -----------------
+BATCH_MAX_CHANNELS = 50
+BATCH_CONCURRENCY = 4
+BATCH_STAGGER_SECONDS = 0.4
+_BATCH: Dict[str, Any] = {"task": None, "id": None}
+
+
+def _status_of(out: Dict[str, Any]) -> str:
+    if out.get("error"):
+        return "error"
+    return "active" if out.get("read", 0) else "empty"
+
+
+# Read one channel for a batch: Telegram API when configured, else the public t.me/s preview (newest `limit` posts).
+async def _read_channel_for_batch(handle: str, limit: int) -> Dict[str, Any]:
+    if telegram_api.configured():
+        return await _scan_with_telegram_api(handle)
+    try:
+        scraped = await scrape_public_telegram_channel(handle, limit=limit)
+    except TelegramPreviewError as exc:
+        return {"new": 0, "duplicates": 0, "read": 0, "error": str(exc)[:120]}
+    new, dups = await _ingest_scraped(scraped, None, actor="batch-scan")
+    return {"new": len(new), "duplicates": dups, "read": len(scraped)}
+
+
+# Read every handle, at most BATCH_CONCURRENCY at a time with staggered starts. Each new post is broadcast as it
+# is stored (by the ingest helpers); each channel's result is broadcast when it finishes, then a BATCH_DONE summary.
+async def _run_batch_scan(batch_id: str, handles: List[str], limit: int, actor: str) -> Dict[str, Any]:
+    sem = asyncio.Semaphore(BATCH_CONCURRENCY)
+
+    async def one(i: int, handle: str) -> Dict[str, Any]:
+        await asyncio.sleep(i * BATCH_STAGGER_SECONDS)
+        async with sem:
+            await broadcast_channel_status(handle, "scanning", batch_id=batch_id)
+            try:
+                out = await _read_channel_for_batch(handle, limit)
+            except Exception as exc:   # one bad channel must not stop the batch
+                log.exception("batch scan failed for @%s", handle)
+                out = {"new": 0, "duplicates": 0, "read": 0, "error": type(exc).__name__}
+            watchlist.record_scan(DB_PATH, handle, *watchlist.scan_result_text(out))   # no-op if not watched
+            await broadcast_channel_status(handle, _status_of(out), out, batch_id=batch_id)
+            return {"channel": f"@{handle}", "status": _status_of(out), **out}
+
+    try:
+        results = await asyncio.gather(*(one(i, h) for i, h in enumerate(handles)))
+        summary = {"batchId": batch_id, "channels": len(handles), "newPosts": sum(r.get("new", 0) for r in results),
+                   "failed": [r["channel"] for r in results if r["status"] != "active"]}
+        casework.log_event(DB_PATH, "BATCH_SCAN_DONE", None, actor, summary)
+        await broadcast_event({"type": "BATCH_DONE", **summary})
+        return summary
+    finally:
+        _BATCH["task"] = None
+
+
+# Start the batch worker for `handles` unless one is already running; returns the batch id or None.
+def _start_batch(handles: List[str], limit: int, actor: str) -> Optional[str]:
+    if _BATCH["task"] is not None or not handles:
+        return None
+    batch_id = f"batch_{uuid.uuid4().hex[:10]}"
+    _BATCH["id"] = batch_id
+    _BATCH["task"] = asyncio.get_event_loop().create_task(_run_batch_scan(batch_id, handles, limit, actor))
+    return batch_id
+
+
+# Read newly tracked channels at once (4 at a time) through the batch worker, or with the scanner if a batch is busy.
+def _read_new_channels(handles: List[str], actor: str) -> Dict[str, Any]:
+    batch_id = _start_batch(handles, 20, actor)
+    if batch_id:
+        return {"readingStarted": True, "batchId": batch_id}
+    started = bool(handles) and not SCANNER.lock.locked()
+    if started:
+        asyncio.get_event_loop().create_task(SCANNER.run_cycle(handles))
+    return {"readingStarted": started, "batchId": None}
+
+
+# Scan up to 50 public channels in the background (t.me links, @names or bare names). Returns at once;
+# posts stream to the dashboard over /ws/stream as each channel is read. Private invites and numeric IDs are skipped.
+@protected.post("/api/scan/batch")
+async def scan_channel_batch(req: BatchScanRequest, officer: OfficerProfile = Depends(get_current_officer)):
+    officer = _officer(officer)
+    parsed = watchlist.parse_channel_list("\n".join(c.replace("\n", " ") for c in req.channels))
+    private = [s["value"] for s in parsed["skipped"] if "private" in s["reason"] or "numeric" in s["reason"]]
+    invalid = [s["value"] for s in parsed["skipped"] if s["value"] not in private]
+    handles = parsed["channels"]
+    if not handles:
+        raise HTTPException(status_code=422, detail="No public channel links or @usernames found")
+    if len(handles) > BATCH_MAX_CHANNELS:
+        raise HTTPException(status_code=422, detail=f"{len(handles)} channels given; the limit is {BATCH_MAX_CHANNELS} per batch")
+    batch_id = _start_batch(handles, req.limit, officer.actor())
+    if batch_id is None:
+        raise HTTPException(status_code=409, detail="A batch scan is already running; wait for it to finish")
+    casework.log_event(DB_PATH, "BATCH_SCAN_START", None, officer.actor(),
+                       {"batchId": batch_id, "channels": [f"@{h}" for h in handles], "limit": req.limit,
+                        "skippedPrivate": len(private), "officer": officer.audit_meta()})
+    return {"batchId": batch_id, "accepted": len(handles), "channels": [f"@{h}" for h in handles],
+            "skippedPrivate": private, "skippedInvalid": invalid, "status": "SCANNING",
+            "collector": "telegram_api" if telegram_api.configured() else "public_preview"}
 
 
 # Start the periodic live scan when the server starts (PRAHARI_WATCH_ENABLED=0 or interval 0 turns it off).
@@ -1127,10 +1243,7 @@ async def import_channel_list(file: UploadFile = File(...), reason: str = Form("
                        {"filename": file.filename, "channels": len(parsed["channels"]), "added": len(result["added"]),
                         "skipped": len(parsed["skipped"]), "officer": officer.audit_meta()})
     to_read = [h.lstrip("@") for h in result["added"] + result["reactivated"]]
-    started = bool(to_read) and not SCANNER.lock.locked()
-    if started:
-        asyncio.get_event_loop().create_task(SCANNER.run_cycle(to_read))
-    return {**result, "skipped": parsed["skipped"], "readingStarted": started,
+    return {**result, "skipped": parsed["skipped"], **_read_new_channels(to_read, officer.actor()),
             "collector": "telegram_api" if telegram_api.configured() else "public_preview"}
 
 
@@ -1160,10 +1273,7 @@ async def approve_watch_candidates(req: ApproveCandidatesRequest, officer: Offic
                        {"approved": len(result["approved"]), "stillToReview": result["stillToReview"],
                         "officer": officer.audit_meta()})
     to_read = [k for k in result.pop("keys") if watchlist.clean_handle(k)]
-    started = bool(to_read) and not SCANNER.lock.locked()
-    if started:
-        asyncio.get_event_loop().create_task(SCANNER.run_cycle(to_read))
-    return {**result, "readingStarted": started}
+    return {**result, **_read_new_channels(to_read, officer.actor())}
 
 
 # Approve a candidate (ACTIVE), pause, or remove a channel. Removing needs INSPECTOR+.
@@ -1601,9 +1711,23 @@ async def websocket_stream(websocket: WebSocket):
             ACTIVE_WEBSOCKETS.remove(websocket)
 
 async def broadcast_new_intercept(record: Dict[str, Any]):
+    await broadcast_event({"type": "NEW_INTERCEPT", "data": record})
+
+
+# Progress of one channel read: status is "scanning", then "active" (posts read), "empty" or "error".
+async def broadcast_channel_status(handle: str, status: str, out: Optional[Dict[str, Any]] = None,
+                                   batch_id: Optional[str] = None, source: str = "batch"):
+    out = out or {}
+    await broadcast_event({"type": "CHANNEL_STATUS", "channel": f"@{handle.lstrip('@')}", "status": status,
+                           "batchId": batch_id, "source": source, "new": out.get("new", 0),
+                           "duplicates": out.get("duplicates", 0), "read": out.get("read", 0),
+                           "error": out.get("error")})
+
+
+async def broadcast_event(message: Dict[str, Any]):
     dead_sockets = []
-    payload = json.dumps({"type": "NEW_INTERCEPT", "data": record})
-    for ws in ACTIVE_WEBSOCKETS:
+    payload = json.dumps(message)
+    for ws in list(ACTIVE_WEBSOCKETS):
         try:
             await ws.send_text(payload)
         except Exception:

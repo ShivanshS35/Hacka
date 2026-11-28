@@ -70,12 +70,13 @@ not a channel !!!
 def test_import_list_endpoint_tracks_channels_and_starts_reading(monkeypatch):
     u = _uid()
     started = []
-    real_cycle = main.SCANNER.run_cycle
+    real_start = main._start_batch
 
-    async def spy(handles=None, limit=watchlist.SCAN_BATCH):
+    def spy(handles, limit, actor):
         started.append(list(handles or []))
-        return await real_cycle(handles, limit)
-    monkeypatch.setattr(main.SCANNER, "run_cycle", spy)
+        return real_start(handles, limit, actor)
+    monkeypatch.setattr(main, "_start_batch", spy)
+    main._BATCH["task"] = None
 
     body = f"https://t.me/list_a_{u}\n@list_b_{u}\nt.me/+privateinvite\n".encode()
     files = {"file": ("channels.txt", body, "text/plain")}
@@ -84,7 +85,7 @@ def test_import_list_endpoint_tracks_channels_and_starts_reading(monkeypatch):
     assert r.status_code == 200, r.text
     res = r.json()
     assert res["added"] == [f"@list_a_{u}", f"@list_b_{u}"] and len(res["skipped"]) == 1
-    assert res["readingStarted"] is True and res["collector"] == "public_preview"
+    assert res["readingStarted"] is True and res["collector"] == "public_preview" and res["batchId"]
     assert started and set(started[0]) == {f"list_a_{u}", f"list_b_{u}"}
     c = _channel(f"@list_a_{u}")
     assert c["source"] == "MANUAL" and c["live"] is True and c["reason"] == "from list channels.txt"
@@ -248,10 +249,10 @@ def test_track_all_candidates_and_numeric_ids(monkeypatch):
     assert _channel(f"@cand0_{u}")["status"] == "CANDIDATE"
     read = []
 
-    async def spy(handles=None, limit=watchlist.SCAN_BATCH):
+    def spy(handles, limit, actor):
         read.append(list(handles or []))
-        return {}
-    monkeypatch.setattr(main.SCANNER, "run_cycle", spy)
+        return "batch_test"
+    monkeypatch.setattr(main, "_start_batch", spy)
 
     assert _client_for("constable_ganganagar").post("/api/watchlist/approve-candidates", json={}).status_code == 403
     one = service.post("/api/watchlist/approve-candidates", json={"handles": [f"@cand0_{u}"]}).json()
