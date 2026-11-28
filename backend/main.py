@@ -656,6 +656,8 @@ def health_check():
     return {
         "status": "ONLINE",
         "system": "PRAHARI OSINT Engine",
+        # whether the Telegram API collector is configured (yes/no only; no credential details)
+        "telegramApi": telegram_api.configured(),
         "intercepts_count": len(INTERCEPTS_STORE),
         "entities_count": len(ENTITY_GRAPH.nodes),
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat()
