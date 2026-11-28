@@ -31,6 +31,7 @@ export function App() {
   // Wake a sleeping free-tier backend during the preloader so the first real request is fast.
   useEffect(() => {
     prahariApi.checkHealth();
+    prahariApi.syncOfficerProfile();
   }, []);
   // Default to EDITORIAL so the user lands on the product showcase first (or /team if that was opened).
   const [currentView, setCurrentView] = useState<AppView>(() => viewFromPath() ?? 'EDITORIAL');

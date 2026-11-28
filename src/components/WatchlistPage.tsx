@@ -9,7 +9,7 @@ import {
   type WatchChannel,
   type WatchlistResponse,
 } from '../services/api';
-import { getOfficer, hasRank, subscribeAccessToken } from '../services/accessToken';
+import { clearSession, getOfficer, hasRank, subscribeAccessToken } from '../services/accessToken';
 import { sound } from '../utils/audio';
 
 const STATUS_STYLE: Record<string, string> = {
@@ -158,6 +158,23 @@ export const WatchlistPage: React.FC<{ onOpenPost: (postId: string) => void }> =
       {offline && (
         <div className="mb-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
           The backend is not reachable (or you are not signed in), so the watchlist and keywords cannot load.
+        </div>
+      )}
+      {!offline && !canManage && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-100">
+          <span>
+            Importing a channel list, adding keywords, going live and removing channels need an <b>INSPECTOR</b> or <b>DSP</b> login.{' '}
+            {officer ? `You are signed in as ${officer.rank} ${officer.fullName}.` : 'This browser has no officer sign-in.'}
+          </span>
+          <button
+            onClick={() => {
+              clearSession();
+              window.location.reload();
+            }}
+            className="ml-auto rounded border border-amber-400/60 px-2 py-0.5 font-mono text-[11px] text-amber-100 hover:bg-amber-500/20"
+          >
+            {officer ? 'SWITCH OFFICER' : 'SIGN IN AS AN OFFICER'}
+          </button>
         </div>
       )}
       {msg && (

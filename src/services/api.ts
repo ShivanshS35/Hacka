@@ -1,5 +1,5 @@
 import { geminiHeaders } from './geminiKey';
-import { authHeaders, getAccessToken, markTokenRejected, type OfficerProfile } from './accessToken';
+import { authHeaders, getAccessToken, getOfficer, markTokenRejected, setSession, type OfficerProfile } from './accessToken';
 import {
   ComplaintSummary,
   InterceptPost, DistrictIntel, CrimeCategory, EntityNode, EntityEdge, ThreatAlert, CoordinatedGroup,
@@ -193,6 +193,26 @@ export const prahariApi = {
       return res.ok ? await res.json() : null;
     } catch {
       return null;
+    }
+  },
+
+  /**
+   * A token saved before officer logins existed (or by an older version) has no profile in this browser, so
+   * rank-gated buttons would stay locked. Ask the backend who the token belongs to and store the answer.
+   * A 401 opens the sign-in window; a network error changes nothing (try again later).
+   */
+  async syncOfficerProfile(): Promise<void> {
+    const token = getAccessToken();
+    if (!token || getOfficer()) return;
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(75000),
+      });
+      if (res.ok) setSession(token, (await res.json()) as OfficerProfile);
+      else if (res.status === 401) markTokenRejected();
+    } catch {
+      /* backend asleep or offline: keep the token, retry on the next load */
     }
   },
 
