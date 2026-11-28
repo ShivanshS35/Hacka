@@ -106,7 +106,7 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
               PRAHARI<span className="text-cyan-400 font-mono text-sm">// OSINT</span>
             </div>
             <div className="text-[9px] font-mono text-slate-500 tracking-wider">
-              RAJASTHAN OSINT HACKATHON CONCEPT DEMO
+              RAJASTHAN POLICE R4C HACKATHON · PS02
             </div>
           </div>
         </div>
@@ -251,9 +251,9 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
               </div>
             </div>
             <div className="bg-[#0d121a] p-4 rounded-xl border border-slate-800">
-              <div className="text-2xl sm:text-3xl font-black text-red-400">100%</div>
+              <div className="text-2xl sm:text-3xl font-black text-red-400">4</div>
               <div className="text-[11px] text-slate-400 uppercase tracking-wider mt-1">
-                SYNTHETIC DEMO RECORD
+                CRIME CATEGORIES SCORED
               </div>
             </div>
           </div>
@@ -321,7 +321,7 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
               "THE SAME UPI ID CAN APPEAR IN A NARCOTICS AD AND A MULE-ACCOUNT AD. IT IS EASY TO MISS BY HAND. PRAHARI LINKS THEM."
             </p>
             <div className="mt-3 text-xs text-cyan-400 tracking-wider">
-              — PRAHARI CROSS-CHANNEL IDENTIFIER LINKING (SYNTHETIC EXAMPLE)
+              — HOW PRAHARI CROSS-CHANNEL IDENTIFIER LINKING WORKS
             </div>
           </div>
         </div>
@@ -436,75 +436,51 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
           </p>
 
           <div className="bg-[#0b0e14] border border-slate-800 rounded-2xl p-6 sm:p-10 relative overflow-hidden">
-            {/* Visual Topology Diagram */}
+            {/* Schematic: how posts in different channels join on a shared identifier */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
-              {/* Left Column: Post 001 */}
               <div className="space-y-4">
-                <div className="bg-[#121924] border border-red-500/40 p-4 rounded-xl">
-                  <div className="flex items-center justify-between text-xs font-mono mb-2">
-                    <span className="text-red-400 font-bold">[DRUG 0.94]</span>
-                    <span className="text-slate-500">@delhi_highs</span>
+                {[
+                  { cat: 'DRUGS', tone: 'border-red-500/40 text-red-400', where: 'Channel A', what: 'A narcotics ad asks for advance payment to a UPI ID.' },
+                  { cat: 'ARMS', tone: 'border-orange-500/40 text-orange-400', where: 'Channel B', what: 'A weapons ad lists a phone number for contact.' },
+                ].map((c) => (
+                  <div key={c.cat} className={`bg-[#121924] border p-4 rounded-xl ${c.tone.split(' ')[0]}`}>
+                    <div className="flex items-center justify-between text-xs font-mono mb-2">
+                      <span className={`font-bold ${c.tone.split(' ')[1]}`}>[{c.cat}]</span>
+                      <span className="text-slate-500">{c.where}</span>
+                    </div>
+                    <p className="text-xs text-slate-300">{c.what}</p>
                   </div>
-                  <p className="text-xs text-slate-300">
-                    "🔥 Pure white available. 5g = ₹8000. Advance to raj.pay@oksbi"
-                  </p>
-                  <div className="mt-2 text-[10px] font-mono text-slate-500">ID: post_001</div>
-                </div>
-
-                <div className="bg-[#121924] border border-orange-500/40 p-4 rounded-xl">
-                  <div className="flex items-center justify-between text-xs font-mono mb-2">
-                    <span className="text-orange-400 font-bold">[ARMS 0.97]</span>
-                    <span className="text-slate-500">@rajasthan_arms_hub</span>
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    "Desi katta .32 bore. Call 9876543210. Location: Alwar border."
-                  </p>
-                  <div className="mt-2 text-[10px] font-mono text-slate-500">ID: post_003</div>
-                </div>
+                ))}
               </div>
 
-              {/* Center Column: The Hero Identifier */}
               <div className="flex flex-col items-center justify-center text-center p-6 bg-gradient-to-b from-[#141d2b] to-[#0c121c] border-2 border-cyan-400 rounded-2xl shadow-[0_0_35px_rgba(0,229,255,0.25)]">
                 <div className="w-16 h-16 rounded-full bg-cyan-950 border-2 border-cyan-400 flex items-center justify-center mb-3 animate-pulse">
                   <Network className="w-8 h-8 text-cyan-400" />
                 </div>
                 <div className="text-[10px] font-mono text-cyan-400 font-bold uppercase tracking-wider mb-1">
-                  HERO CROSS-CHANNEL IDENTIFIER
+                  SHARED IDENTIFIER
                 </div>
                 <div className="text-lg sm:text-xl font-mono font-black text-white">
-                  raj.pay@oksbi
-                </div>
-                <div className="mt-2 inline-flex items-center gap-1.5 bg-red-950 text-red-400 border border-red-800/60 px-2.5 py-0.5 rounded text-[10px] font-mono font-bold">
-                  <span>NARCOTICS + MULE SYNDICATE</span>
+                  UPI · PHONE · WALLET · HANDLE
                 </div>
                 <p className="mt-3 text-xs text-slate-400">
-                  Shared across 3 channels & 2 crime categories. Investigating officer can immediately issue freeze request under CrPC Sec 102.
+                  When the same identifier is extracted from posts in different channels or categories, PRAHARI joins them into one entity on the graph so an officer can review them together.
                 </p>
               </div>
 
-              {/* Right Column: Post 002 */}
               <div className="space-y-4">
-                <div className="bg-[#121924] border border-emerald-500/40 p-4 rounded-xl">
-                  <div className="flex items-center justify-between text-xs font-mono mb-2">
-                    <span className="text-emerald-400 font-bold">[FINANCIAL 0.91]</span>
-                    <span className="text-slate-500">@mule_bazaar</span>
+                {[
+                  { cat: 'FINANCIAL', tone: 'border-emerald-500/40 text-emerald-400', where: 'Channel C', what: 'A mule-account ad uses the same UPI ID as Channel A.' },
+                  { cat: 'DOCUMENTS', tone: 'border-purple-500/40 text-purple-400', where: 'Channel D', what: 'A fake-ID ad repeats the phone number from Channel B.' },
+                ].map((c) => (
+                  <div key={c.cat} className={`bg-[#121924] border p-4 rounded-xl ${c.tone.split(' ')[0]}`}>
+                    <div className="flex items-center justify-between text-xs font-mono mb-2">
+                      <span className={`font-bold ${c.tone.split(' ')[1]}`}>[{c.cat}]</span>
+                      <span className="text-slate-500">{c.where}</span>
+                    </div>
+                    <p className="text-xs text-slate-300">{c.what}</p>
                   </div>
-                  <p className="text-xs text-slate-300">
-                    "KYC verified current account + ATM card. ₹15,000. raj.pay@oksbi"
-                  </p>
-                  <div className="mt-2 text-[10px] font-mono text-slate-500">ID: post_002</div>
-                </div>
-
-                <div className="bg-[#121924] border border-purple-500/40 p-4 rounded-xl">
-                  <div className="flex items-center justify-between text-xs font-mono mb-2">
-                    <span className="text-purple-400 font-bold">[DOCUMENTS 0.95]</span>
-                    <span className="text-slate-500">@doc_forge_raj</span>
-                  </div>
-                  <p className="text-xs text-slate-300">
-                    "Fake Aadhaar + PAN card set. WhatsApp 9876543210 @seller_raj"
-                  </p>
-                  <div className="mt-2 text-[10px] font-mono text-slate-500">ID: post_004</div>
-                </div>
+                ))}
               </div>
             </div>
 
@@ -534,7 +510,7 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
             SOURCE LABELS AND CONTENT DIGESTS.
           </h2>
           <p className="text-slate-400 text-sm max-w-2xl mb-10">
-            This demonstration report includes the sample source label and SHA-256 digest of the displayed raw text. It does not establish authenticity, collection time, chain of custody, or legal admissibility.
+            Every exported report records the fields below for each post, with a SHA-256 digest of its raw text. The digest shown here is computed live in your browser from the example sentence. It does not establish authenticity, collection time, chain of custody, or legal admissibility.
           </p>
 
           {/* Dossier Card Preview */}
@@ -542,13 +518,10 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-800 text-xs">
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-emerald-400" />
-                <span className="text-slate-300 font-bold">CASE #INV-2026-1121</span>
-                <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded text-[10px]">
-                  SYNTHETIC DEMO
-                </span>
+                <span className="text-slate-300 font-bold">WHAT EACH REPORT RECORDS</span>
               </div>
               <div className="text-slate-500">
-                CAPTURED AT: 2026-11-21T14:32:11Z
+                CAPTURED AT: time PRAHARI stored the post
               </div>
             </div>
 
@@ -556,18 +529,18 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
               <div className="space-y-3">
                 <div>
                   <span className="text-slate-500">CHANNEL: </span>
-                  <span className="text-cyan-400">@mule_bazaar (Public Broadcast)</span>
+                  <span className="text-cyan-400">public channel handle</span>
                 </div>
                 <div>
                   <span className="text-slate-500">TIMESTAMP: </span>
-                  <span className="text-slate-300">2026-11-21T13:01:00Z</span>
+                  <span className="text-slate-300">post time as published</span>
                 </div>
                 <div>
                   <span className="text-slate-500">CATEGORIES: </span>
-                  <span className="text-yellow-400 font-bold">[FINANCIAL] [confidence: 0.91]</span>
+                  <span className="text-yellow-400 font-bold">classifier result and confidence</span>
                 </div>
                 <div>
-                  <span className="text-slate-500">TEXT SNAPSHOT: </span>
+                  <span className="text-slate-500">TEXT SNAPSHOT (EXAMPLE): </span>
                   <p className="text-slate-200 mt-1 font-sans bg-slate-950 p-3 rounded border border-slate-800">
                     "{exampleText}"
                   </p>
@@ -717,7 +690,7 @@ export const EditorialShowcase: React.FC<EditorialShowcaseProps> = ({
                 <tr>
                   <td className="p-4 text-slate-400 font-medium">Geospatial Intelligence</td>
                   <td className="p-4 text-slate-400">None / Static pins</td>
-                  <td className="p-4 text-cyan-300 font-bold">Interactive Rajasthan district map (arcs are demo connections)</td>
+                  <td className="p-4 text-cyan-300 font-bold">Interactive Rajasthan district map (arcs join districts that share an identifier)</td>
                 </tr>
               </tbody>
             </table>

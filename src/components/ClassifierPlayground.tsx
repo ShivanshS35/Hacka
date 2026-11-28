@@ -4,31 +4,9 @@ import { classifyText } from '../utils/detectionEngine';
 import { sound } from '../utils/audio';
 
 export const ClassifierPlayground: React.FC = () => {
-  const [inputText, setInputText] = useState('Pure white available. 5g = ₹8000. DM @seller_raj. UPI advance: raj.pay@oksbi');
+  const [inputText, setInputText] = useState('');
   const [copied, setCopied] = useState(false);
 
-  const presets = [
-    {
-      label: 'DRUGS',
-      color: 'border-red-500/40 text-red-400 bg-red-950/20',
-      text: 'Pure white available. 5g = ₹8000. DM @seller_raj. UPI advance: raj.pay@oksbi'
-    },
-    {
-      label: 'ARMS',
-      color: 'border-orange-500/40 text-orange-400 bg-orange-950/20',
-      text: 'Desi katta .32 bore brand new consignment. 10 round cartridges. Crypto bc1qar...mdq or call 9876543210'
-    },
-    {
-      label: 'DOCUMENTS',
-      color: 'border-purple-500/40 text-purple-400 bg-purple-950/20',
-      text: 'Fake Aadhaar + PAN card set. Instant verification pass. ₹2500 only. 3 din me home delivery in Kota.'
-    },
-    {
-      label: 'FINANCIAL',
-      color: 'border-emerald-500/40 text-emerald-400 bg-emerald-950/20',
-      text: 'Fully KYC verified current account with ATM card + kit. ₹15000. UPI raj.pay@oksbi or DM @mule_bazaar'
-    }
-  ];
 
   const result = classifyText(inputText);
 
@@ -69,21 +47,8 @@ export const ClassifierPlayground: React.FC = () => {
         </div>
       </div>
 
-      {/* Preset Buttons */}
-      <div className="p-4 bg-slate-950/40 border-b border-slate-800 flex flex-wrap gap-2 items-center">
-        <span className="text-xs text-slate-500 mr-2 font-sans font-medium">PRESET PROMPTS:</span>
-        {presets.map(p => (
-          <button
-            key={p.label}
-            onClick={() => {
-              sound.playClick();
-              setInputText(p.text);
-            }}
-            className={`text-xs px-3 py-1 rounded-md border font-semibold transition-all hover:scale-105 ${p.color}`}
-          >
-            {p.label}
-          </button>
-        ))}
+      <div className="px-4 py-3 bg-slate-950/40 border-b border-slate-800 text-xs text-slate-500 font-sans">
+        Paste a public post to see how the rules score it. Nothing you type here is stored or sent anywhere.
       </div>
 
       {/* Terminal Body */}
@@ -104,7 +69,7 @@ export const ClassifierPlayground: React.FC = () => {
               onChange={e => setInputText(e.target.value)}
               rows={2}
               className="w-full bg-[#05070a] border border-cyan-500/30 rounded-lg p-3 text-cyan-300 focus:outline-none focus:border-cyan-400 text-xs sm:text-sm resize-none shadow-inner"
-              placeholder="Type any Hinglish, Hindi, or English message..."
+              placeholder="Paste a Hinglish, Hindi or English message..."
             />
           </div>
         </div>

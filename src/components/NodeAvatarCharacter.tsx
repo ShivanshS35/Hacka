@@ -23,6 +23,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
   const isCrypto = node.type === 'crypto';
   const isPhone = node.type === 'phone';
   const isPost = node.type === 'post';
+  // one of five outfits, chosen stably from the post id
+  const postStyle = (Array.from(node.id).reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 5) + 1;
 
   // Neutral label and badge size
   let roleText = 'NODE';
@@ -267,7 +269,7 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
           </g>
         )}
 
-        {/* ----------------- CASE B: SELLER (@seller_raj) ----------------- */}
+        {/* ----------------- CASE B: SELLER (Telegram handle) ----------------- */}
         {isSeller && (
           <g>
             {/* Dark Tech Hoodie Body */}
@@ -315,7 +317,7 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
           </g>
         )}
 
-        {/* ----------------- CASE C: CRYPTO (bc1qar...mdq) ----------------- */}
+        {/* ----------------- CASE C: CRYPTO WALLET ----------------- */}
         {isCrypto && !isHero && !isSeller && (
           <g>
             {/* Stealth Black Trench Hoodie */}
@@ -377,7 +379,7 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
           </g>
         )}
 
-        {/* ----------------- CASE D: PHONE (9876543210) ----------------- */}
+        {/* ----------------- CASE D: PHONE NUMBER ----------------- */}
         {isPhone && !isHero && !isSeller && !isCrypto && (
           <g>
             {/* Tactical Urban Street Jacket */}
@@ -449,8 +451,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
         {/* ----------------- CASE E: POST NODES (Unique Styles) ----------------- */}
         {isPost && (
           <g>
-            {/* Style 1: post_001 (Orange/Red Streetwear & Cap) */}
-            {node.id === 'post_001' && (
+            {/* Style 1: style 1 (Orange/Red Streetwear & Cap) */}
+            {postStyle === 1 && (
               <g>
                 <path
                   d="M -7,-5 L -6,-17 L 6,-17 L 7,-5 Z"
@@ -470,8 +472,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
               </g>
             )}
 
-            {/* Style 2: post_002 (Blue Knit Sweater & Card) */}
-            {node.id === 'post_002' && (
+            {/* Style 2: style 2 (Blue Knit Sweater & Card) */}
+            {postStyle === 2 && (
               <g>
                 <path
                   d="M -7,-5 L -6,-17 L 6,-17 L 7,-5 Z"
@@ -500,8 +502,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
               </g>
             )}
 
-            {/* Style 3: post_003 (Tactical Camo Vest) */}
-            {node.id === 'post_003' && (
+            {/* Style 3: style 3 (Tactical Camo Vest) */}
+            {postStyle === 3 && (
               <g>
                 <path
                   d="M -7,-5 L -6,-17 L 6,-17 L 7,-5 Z"
@@ -527,8 +529,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
               </g>
             )}
 
-            {/* Style 4: post_004 (Purple Cardigan & Round Glasses) */}
-            {node.id === 'post_004' && (
+            {/* Style 4: style 4 (Purple Cardigan & Round Glasses) */}
+            {postStyle === 4 && (
               <g>
                 <path
                   d="M -7,-5 L -6,-17 L 6,-17 L 7,-5 Z"
@@ -549,8 +551,8 @@ export const NodeAvatarCharacter: React.FC<NodeAvatarCharacterProps> = ({
               </g>
             )}
 
-            {/* Style 5: post_005 (Teal Winter Windbreaker & Beanie) */}
-            {node.id === 'post_005' && (
+            {/* Style 5: style 5 (Teal Winter Windbreaker & Beanie) */}
+            {postStyle === 5 && (
               <g>
                 <path
                   d="M -7,-5 L -6,-17 L 6,-17 L 7,-5 Z"

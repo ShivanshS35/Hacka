@@ -54,39 +54,12 @@ export const TacticalConsole3D: React.FC<TacticalConsole3DProps> = ({
     return () => clearInterval(interval);
   }, [audioEnabled, isPowerOn]);
 
+  // What the classifier looks for, per category (a description, not captured posts)
   const sampleAlerts = [
-    {
-      channel: '@delhi_highs',
-      cat: 'DRUGS',
-      conf: '0.94',
-      text: '🔥 Pure white available. 5g = ₹8000. DM @seller_raj. UPI: raj.pay@oksbi',
-      district: 'JAIPUR',
-      time: '13:04 UTC'
-    },
-    {
-      channel: '@mule_bazaar',
-      cat: 'FINANCIAL',
-      conf: '0.91',
-      text: 'KYC verified current account + ATM card ready. ₹15,000. raj.pay@oksbi',
-      district: 'JODHPUR',
-      time: '13:01 UTC'
-    },
-    {
-      channel: '@rajasthan_arms_hub',
-      cat: 'ARMS',
-      conf: '0.97',
-      text: 'Desi katta .32 bore with 10 live rounds. Crypto bc1qar...mdq. Alwar border',
-      district: 'ALWAR',
-      time: '11:45 UTC'
-    },
-    {
-      channel: '@doc_forge_raj',
-      cat: 'DOCUMENTS',
-      conf: '0.95',
-      text: 'Fake Aadhaar + PAN set. 3 din mein delivery in Kota. WhatsApp 9876543210',
-      district: 'KOTA',
-      time: '10:15 UTC'
-    }
+    { cat: 'DRUGS', text: 'Slang for narcotics, price-per-gram lists and delivery offers in Hindi, Hinglish and English.', signal: 'SLANG · PRICE · DELIVERY' },
+    { cat: 'FINANCIAL', text: 'Mule-account rentals, KYC-ready bank kits and advance-payment requests.', signal: 'UPI · BANK A/C · ADVANCE' },
+    { cat: 'ARMS', text: 'Country-made weapons, ammunition and hand-over points.', signal: 'CALIBRE · AMMO · HANDOVER' },
+    { cat: 'DOCUMENTS', text: 'Forged Aadhaar, PAN and licence offers with dispatch promises.', signal: 'ID TYPE · DISPATCH · CONTACT' },
   ];
 
   // Cycle alerts on mini-screen
@@ -166,9 +139,9 @@ export const TacticalConsole3D: React.FC<TacticalConsole3DProps> = ({
           <div className="flex items-center justify-between font-mono text-[10px] text-slate-400 pb-2 border-b border-slate-800/60">
             <div className="flex items-center gap-1.5 text-cyan-400">
               <Radio className="w-3 h-3 text-cyan-400 animate-pulse" />
-              <span>LIVE TELEGRAM INTERCEPT // {currentAlert.channel}</span>
+              <span>WHAT PRAHARI FLAGS // {currentAlert.cat}</span>
             </div>
-            <span className="text-red-400 font-bold">SCORE: {currentAlert.conf}</span>
+            <span className="text-slate-500">{activeAlertIndex + 1}/{sampleAlerts.length}</span>
           </div>
 
           {/* Alert Display with Hinglish text */}
@@ -178,18 +151,17 @@ export const TacticalConsole3D: React.FC<TacticalConsole3DProps> = ({
                 {currentAlert.cat}
               </span>
               <span className="bg-cyan-950 text-cyan-400 border border-cyan-800/60 text-[9px] px-2 py-0.5 rounded">
-                NEXUS: {currentAlert.district}
+                {currentAlert.signal}
               </span>
-              <span className="text-[9px] text-slate-500 ml-auto">{currentAlert.time}</span>
             </div>
 
             <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-sans font-medium">
-              "{currentAlert.text}"
+              {currentAlert.text}
             </p>
 
             <div className="mt-3 flex items-center justify-between text-[10px] text-slate-400 pt-2 border-t border-slate-900">
-              <span className="text-cyan-400 font-mono">HERO IDENTIFIER LINK DETECTED</span>
-              <span className="text-emerald-400 font-mono font-semibold">● DEMO DATA</span>
+              <span className="text-cyan-400 font-mono">IDENTIFIERS LINKED ACROSS CHANNELS</span>
+              <span className="text-emerald-400 font-mono font-semibold">● PUBLIC POSTS ONLY</span>
             </div>
           </div>
 
@@ -289,8 +261,8 @@ export const TacticalConsole3D: React.FC<TacticalConsole3DProps> = ({
 
         {/* Bottom Hardware Bevel & Parallax Label */}
         <div className="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] font-mono text-slate-500">
-          <span>DEMO ENVIRONMENT</span>
-          <span className="text-cyan-400/80 tracking-widest">PRAHARI DEMO PROTOTYPE</span>
+          <span>READ-ONLY COLLECTION</span>
+          <span className="text-cyan-400/80 tracking-widest">PRAHARI OSINT</span>
           <span>CH-01..32</span>
         </div>
       </motion.div>

@@ -197,7 +197,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       return '';
     }
   });
-  const [channelInput, setChannelInput] = useState('delhi_highs');
+  const [channelInput, setChannelInput] = useState('');
   const [rawTextInput, setRawTextInput] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -605,7 +605,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                           type="text"
                           value={channelInput}
                           onChange={(e) => setChannelInput(e.target.value)}
-                          placeholder="delhi_highs or mule_bazaar"
+                          placeholder="public channel username"
                           className="w-full pl-14 pr-3 py-2 bg-[#070A10] border border-white/[0.08] focus:border-cyan-500/50 rounded-xl text-white text-xs font-mono focus:outline-none"
                         />
                       </div>
@@ -620,20 +620,6 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-1 flex items-center gap-2 text-[11px] text-slate-500">
-                    <span>Quick presets:</span>
-                    {['delhi_highs', 'mule_bazaar', 'rajasthan_arms_hub', 'doc_forge_raj'].map(
-                      (preset) => (
-                        <button
-                          key={preset}
-                          onClick={() => setChannelInput(preset)}
-                          className="text-cyan-400/80 hover:text-cyan-300 hover:underline font-mono"
-                        >
-                          @{preset}
-                        </button>
-                      )
-                    )}
-                  </div>
                 </div>
               )}
 
@@ -648,22 +634,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                       rows={4}
                       value={rawTextInput}
                       onChange={(e) => setRawTextInput(e.target.value)}
-                      placeholder='e.g. "Pure white chitta 5g score available at Jaipur station. Payment strictly via raj.pay@oksbi or WhatsApp 9876543210. DM @seller_raj"'
+                      placeholder="Paste the message text exactly as it appears in the channel"
                       className="w-full p-3 bg-[#070A10] border border-white/[0.08] focus:border-cyan-500/50 rounded-xl text-white text-xs font-sans leading-relaxed focus:outline-none resize-none"
                     />
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <button
-                      onClick={() =>
-                        setRawTextInput(
-                          'Desi .315 bore katta with 10 raund available. Alwar / Sikar pickup only. WhatsApp order +91 9876543210 or BTC escrow bc1qar0srr7x9z4xpmdq'
-                        )
-                      }
-                      className="text-[11px] text-cyan-400 hover:underline font-medium"
-                    >
-                      Paste Arms Trade Sample
-                    </button>
+                    <span />
 
                     <button
                       onClick={handleScanRawText}

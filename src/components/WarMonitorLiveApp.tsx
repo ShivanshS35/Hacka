@@ -40,7 +40,6 @@ import { VerifyHashInline } from './VerifyHashInline';
 import { PlatformBadge, DirectionBadge, StatusBadge } from './MetaBadges';
 import { EntityTopologyPage } from './EntityTopologyPage';
 import { EmptyIntelState } from './EmptyIntelState';
-import { IntelModeModal } from './IntelModeModal';
 import { UploadModal } from './UploadModal';
 import { GlobalOsintSearchModal } from './GlobalOsintSearchModal';
 import { InterceptPost, DistrictIntel, CrimeCategory, DistrictConnection } from '../types';
@@ -102,7 +101,6 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     RAJASTHAN_DISTRICTS[0]
   );
 
-  const [isIntelModeModalOpen, setIsIntelModeModalOpen] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   useEffect(() => {

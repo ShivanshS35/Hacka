@@ -48,7 +48,7 @@ export function renderHighlightedText(
   add(matchedSlang, 'slang');
   if (tokens.size === 0) return text;
 
-  // Longest first so "raj.pay@oksbi" wins over the "@oksbi" substring or a shorter slang term.
+  // Longest first so "name@okbank" wins over the "@okbank" substring or a shorter slang term.
   const alternation = [...tokens.keys()]
     .sort((a, b) => b.length - a.length)
     .map(escapeRe)

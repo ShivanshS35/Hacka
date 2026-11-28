@@ -121,7 +121,7 @@ export interface DistrictConnection {
   id: string;
   from: string; // district id
   to: string; // district id
-  identifier: string; // e.g. raj.pay@oksbi
+  identifier: string; // e.g. a UPI ID, phone number or wallet
   type: 'UPI' | 'PHONE' | 'CRYPTO' | 'TELEGRAM' | 'BANK';
   category: CrimeCategory;
 }
