@@ -12,6 +12,7 @@ The collector only reads public channels and groups. It never joins, posts or me
 """
 import asyncio
 import getpass
+import re
 
 from telethon import TelegramClient
 from telethon.sessions import StringSession
@@ -19,8 +20,16 @@ from telethon.sessions import StringSession
 
 # Ask for the app credentials, log in interactively (Telegram sends the code), and print the session string.
 async def main() -> None:
-    api_id = int(input("TELEGRAM_API_ID: ").strip())
-    api_hash = getpass.getpass("TELEGRAM_API_HASH (hidden): ").strip()
+    print("Values are on https://my.telegram.org -> API development tools -> 'App configuration'.")
+    print("(The code my.telegram.org sends you to log in is NOT the api_hash.)\n")
+    raw_id = input("TELEGRAM_API_ID (the 'App api_id' number): ").strip()
+    if not raw_id.isdigit():
+        raise SystemExit(f"api_id must be digits only (you typed {len(raw_id)} characters, not all digits). Run the script again.")
+    api_hash = getpass.getpass("TELEGRAM_API_HASH (the 32-character 'App api_hash'; hidden while you paste): ").strip()
+    if not re.fullmatch(r"[0-9a-f]{32}", api_hash):
+        raise SystemExit(f"api_hash must be exactly 32 characters of 0-9 and a-f; what you pasted has {len(api_hash)} "
+                         "characters. Copy 'App api_hash' again (not the login code) and run the script again.")
+    api_id = int(raw_id)
     async with TelegramClient(StringSession(), api_id, api_hash) as client:
         await client.start()   # prompts for phone number, login code and 2FA password if set
         me = await client.get_me()
