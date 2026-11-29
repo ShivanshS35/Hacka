@@ -576,6 +576,16 @@ export const prahariApi = {
    * E-mail a dossier PDF to a higher authority (SMTP on the server, or a logged dry run when SMTP is not set up).
    * `offline: true` means the backend could not be reached at all.
    */
+  /** Stored post counts per district id ("unknown" = no district); null when the backend is unreachable. */
+  async getDistrictCounts(): Promise<{ id: string; flaggedCount: number }[] | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/districts`, { signal: AbortSignal.timeout(8000) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
   /** Six-axis fingerprint of an identifier over every stored post; null when the backend is unreachable. */
   async getEntityFingerprint(value: string): Promise<import('../utils/entityFingerprint').EntityFingerprint | null> {
     try {

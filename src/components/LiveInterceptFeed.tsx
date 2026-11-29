@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, Upload, AlertCircle, Clock, Eye, Radio, Sparkles, Network } from 'lucide-react';
+import { hasNoDistrict, suggestDistrict } from '../utils/suggestDistrict';
 import { InterceptPost, CrimeCategory } from '../types';
 import { sound } from '../utils/audio';
 import { renderHighlightedText, formatIST } from '../utils/highlightIdentifiers';
@@ -13,6 +14,9 @@ interface LiveInterceptFeedProps {
   activeCategory: CrimeCategory | 'ALL';
   onSelectCategory: (cat: CrimeCategory | 'ALL') => void;
   onOpenUploadModal: () => void;
+  /** Show only posts that name no district (set by the map's "no district" badge). */
+  noDistrictOnly?: boolean;
+  onClearNoDistrict?: () => void;
 }
 
 /** Short note on why the AI did not classify a post (only shown when a key is saved). */
@@ -37,6 +41,8 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
   activeCategory,
   onSelectCategory,
   onOpenUploadModal,
+  noDistrictOnly = false,
+  onClearNoDistrict,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [minConfidence, setMinConfidence] = useState(0.7);   // 70% = the backend's flag threshold, so every flagged post shows by default
@@ -51,6 +57,7 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
 
   // Filter posts based on category, search, and confidence
   const filteredPosts = posts.filter((post) => {
+    if (noDistrictOnly && !hasNoDistrict(post)) return false;
     if (activeCategory !== 'ALL' && !post.categories.includes(activeCategory)) {
       return false;
     }
@@ -118,6 +125,17 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
     <div className="h-full bg-[#070A10] border-r border-white/[0.07] flex flex-col select-none">
       {/* Refined Panel Header (Palantir/Linear style) */}
       <div className="p-4 border-b border-white/[0.07] bg-[#0C101A]/60 backdrop-blur-md space-y-3.5">
+        {noDistrictOnly && (
+          <button
+            type="button"
+            onClick={onClearNoDistrict}
+            className="flex w-full items-center justify-between gap-2 rounded-lg border border-amber-400/40 bg-amber-400/10 px-2.5 py-1.5 text-left font-mono text-[10px] text-amber-200 hover:bg-amber-400/15"
+            title="Show all posts again"
+          >
+            <span>Showing only flagged posts that name no district · dashed tags = suggested district</span>
+            <span aria-hidden className="text-amber-100">✕</span>
+          </button>
+        )}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse shadow-[0_0_8px_rgba(34,211,238,0.5)]" />
@@ -238,6 +256,17 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
                     <span className="text-[10px] text-slate-500 whitespace-nowrap">
                       · {post.districtName}
                     </span>
+                    {(() => {
+                      const hint = suggestDistrict(post, posts);
+                      return hint ? (
+                        <span
+                          className="rounded border border-dashed border-amber-400/50 px-1.5 py-px text-[9px] font-mono text-amber-200/90 whitespace-nowrap"
+                          title={`Suggestion only, not confirmed and not shown on the map: ${hint.posts} linked post${hint.posts === 1 ? '' : 's'} (${hint.via}) name ${hint.districtName}.`}
+                        >
+                          probably {hint.districtName} ({hint.via}, {hint.posts} post{hint.posts === 1 ? '' : 's'})
+                        </span>
+                      ) : null;
+                    })()}
                     <PlatformBadge platform={post.platform} />
                     <DirectionBadge direction={post.direction} />
                     <StatusBadge status={post.analystStatus} />

@@ -117,6 +117,8 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
   const MAX_FEED_POSTS = 300;
   const [isBackendLive, setIsBackendLive] = useState(false);
   const [unlocatedCount, setUnlocatedCount] = useState(0);
+  // Feed shows only posts with no district (toggled by the map badge).
+  const [noDistrictOnly, setNoDistrictOnly] = useState(false);
 
   // Every post is counted against its district exactly once, whichever path delivers it first
   // (HTTP response, WebSocket broadcast or simulator). Posts without a known district are
@@ -169,6 +171,22 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     prahariApi.checkHealth().then((isLive) => {
       if (isMounted) setIsBackendLive(isLive);
       if (isLive) {
+        // Map totals from everything stored (so a page refresh does not reset the map to zero);
+        // counts only ever go up, so posts that already arrived live are not lost.
+        prahariApi.getDistrictCounts().then((rows) => {
+          if (!isMounted || !rows) return;
+          const byId = new Map(rows.map((r) => [r.id, r.flaggedCount]));
+          setDistricts((prev) =>
+            prev.map((d) => {
+              const flaggedCount = Math.max(d.flaggedCount, byId.get(d.id) ?? 0);
+              const derived = levelForCount(flaggedCount);
+              return { ...d, flaggedCount, threatLevel: THREAT_RANK[derived] > THREAT_RANK[d.threatLevel] ? derived : d.threatLevel };
+            }),
+          );
+          const known = districtIdsRef.current;
+          const unlocated = rows.filter((r) => !known.has(r.id)).reduce((n, r) => n + r.flaggedCount, 0);
+          setUnlocatedCount((c) => Math.max(c, unlocated));
+        });
         prahariApi.getFeed().then((feed) => {
           if (isMounted && feed.length > 0) {
             setPosts((prev) => {
@@ -376,13 +394,13 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
         </div>
 
         {/* Persistent Monospace Tactical Search Bar Trigger (Cmd + K / Ctrl + K) */}
-        <div className="flex-1 min-w-0 max-w-sm lg:max-w-md mx-3 hidden min-[1700px]:block">
+        <div className="flex-1 min-w-[200px] max-w-sm lg:max-w-md mx-3 hidden min-[1900px]:block">
           <button
             onClick={() => {
               sound.playClick();
               setIsSearchOpen(true);
             }}
-            className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-cyan-500/25 hover:border-cyan-400/50 text-xs font-mono text-slate-300 hover:text-white transition-all shadow-[0_0_15px_rgba(0,229,255,0.05)] group"
+            className="w-full overflow-hidden flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] border border-cyan-500/25 hover:border-cyan-400/50 text-xs font-mono text-slate-300 hover:text-white transition-all shadow-[0_0_15px_rgba(0,229,255,0.05)] group"
             title="Global OSINT Cross-Case Search (Cmd + K / Ctrl + K)"
           >
             <div className="flex items-center gap-2 truncate">
@@ -391,7 +409,7 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
                 Search UPI, phone, handle, wallet, or district...
               </span>
             </div>
-            <kbd className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-[10px] text-cyan-300 font-mono font-medium shrink-0 shadow-inner">
+            <kbd className="hidden min-[1900px]:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-black/50 border border-white/10 text-[10px] text-cyan-300 font-mono font-medium shrink-0 shadow-inner">
               <span className="text-[11px]">⌘</span>K
             </kbd>
           </button>
@@ -405,7 +423,7 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
               sound.playClick();
               setIsSearchOpen(true);
             }}
-            className="min-[1700px]:hidden p-1.5 text-cyan-400 hover:text-cyan-300 hover:bg-white/[0.05] rounded-lg transition-colors border border-cyan-500/30"
+            className="min-[1900px]:hidden p-1.5 text-cyan-400 hover:text-cyan-300 hover:bg-white/[0.05] rounded-lg transition-colors border border-cyan-500/30"
             title="Global Search (⌘K)"
           >
             <Search className="w-3.5 h-3.5" />
@@ -571,18 +589,30 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
                 activeCategory={activeCategory}
                 onSelectCategory={setActiveCategory}
                 onOpenUploadModal={() => setIsUploadModalOpen(true)}
+                noDistrictOnly={noDistrictOnly}
+                onClearNoDistrict={() => setNoDistrictOnly(false)}
               />
             </div>
 
             {/* CENTERPIECE: Wide-Breathing Rajasthan Tactical Map (5.8 cols on lg) */}
             <div className="md:col-span-8 lg:col-span-6 h-full p-2 bg-[#070A10] overflow-hidden flex flex-col relative">
               {unlocatedCount > 0 && (
-                <div
-                  className="absolute top-[64px] left-6 z-20 px-2.5 py-1 rounded-full bg-[#090C10]/90 border border-amber-400/40 text-[10px] font-mono text-amber-300"
-                  title="These posts did not name a Rajasthan district, so no district was changed on the map."
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playClick();
+                    setNoDistrictOnly((v) => !v);
+                  }}
+                  aria-pressed={noDistrictOnly}
+                  className={`absolute top-[64px] left-6 z-20 px-2.5 py-1 rounded-full border text-[10px] font-mono transition-colors ${
+                    noDistrictOnly
+                      ? 'bg-amber-400/20 border-amber-300 text-amber-100'
+                      : 'bg-[#090C10]/90 border-amber-400/40 text-amber-300 hover:bg-amber-400/10'
+                  }`}
+                  title={noDistrictOnly ? 'Show all posts in the feed' : 'Click to list these posts in the feed (with a suggested district where linked posts give one)'}
                 >
-                  {unlocatedCount} NEW POST{unlocatedCount === 1 ? '' : 'S'} WITH NO DISTRICT
-                </div>
+                  {unlocatedCount} NEW POST{unlocatedCount === 1 ? '' : 'S'} WITH NO DISTRICT {noDistrictOnly ? '· SHOWING ✕' : '· VIEW'}
+                </button>
               )}
               {/* Highlighted Syndicate Floating Banner */}
               {highlightedDistricts.length > 0 && (
