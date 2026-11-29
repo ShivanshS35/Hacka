@@ -1,285 +1,198 @@
-# PRAHARI // प्रहारी — Hackathon Prototype
+# PRAHARI // प्रहारी
 ### Cross-Channel OSINT & Illicit Trade Intelligence Platform
-**Concept demonstration for hackathon review | R4C Hackathon 2026**
+**Built for the Rajasthan Police R4C Hackathon 2026 · Problem Statement PS02**
 
-### 🔗 Live demo: **[hacka-xi.vercel.app](https://hacka-xi.vercel.app/)**
-
-> **Prototype notice:** The built-in intercepts and background activity are synthetic demonstrations. A Telegram scan includes only content actually returned by a public preview. SHA-256 is calculated over raw text and does not authenticate a source, prove collection time or custody, or certify legal admissibility. Exported reports are demonstrations, not Section 65B / Section 63 certificates. The project is not an operational law-enforcement system.
+### 🔗 Live: **[hacka-xi.vercel.app](https://hacka-xi.vercel.app/)** · API: [prahari-osint-backend.onrender.com](https://prahari-osint-backend.onrender.com/api/health)
 
 [![React](https://img.shields.io/badge/Frontend-React_18_%2B_Vite_%2B_TypeScript-00E5FF?style=for-the-badge&logo=react)](https://react.dev/)
 [![FastAPI](https://img.shields.io/badge/Backend-Python_FastAPI_%2B_SQLite-10B981?style=for-the-badge&logo=fastapi)](https://fastapi.tiangolo.com/)
-[![Audio Synthesizer](https://img.shields.io/badge/Sound_Engine-Web_Audio_API-F59E0B?style=for-the-badge)](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API)
+[![Telegram](https://img.shields.io/badge/Collector-Telegram_API_(Telethon)-26A5E4?style=for-the-badge&logo=telegram)](https://docs.telethon.dev/)
 [![License](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
-[![Live Demo](https://img.shields.io/badge/Live_Demo-hacka--xi.vercel.app-000000?style=for-the-badge&logo=vercel)](https://hacka-xi.vercel.app/)
-
----
-
-## Executive Overview
 
 > *"The advertisements are public. The networks are not."*
 
-**PRAHARI** (प्रहारी) is a hackathon prototype exploring cross-channel OSINT analysis and illicit trade detection workflows. It is not an operational system for the **Rajasthan Police State Cyber Crime Cell**.
+---
 
-It provides a rules based classifier, entity extraction, graph visualization, CSV/JSON import, and an optional request to a public Telegram preview. It does not autonomously monitor channels or independently verify allegations.
+## What is PRAHARI?
+
+**PRAHARI** ("sentinel" in Hindi) is a web platform that helps a police cyber cell find people who **sell drugs, illegal weapons, fake documents and rented ("mule") bank accounts** through public Telegram channels and social media.
+
+Sellers advertise openly, but each channel looks like a separate case. PRAHARI reads those public posts, recognises the coded slang they use, pulls out the contact details they leave (phone numbers, UPI IDs, crypto wallets, bank accounts, @handles) and **links the same identifier across channels**, so scattered ads turn into one visible network an officer can act on.
+
+**The concept in one line:** *collect public posts → detect illegal selling → extract identifiers → link them across channels → map, alert and package the evidence.*
+
+### Who it is for
+- **Cyber cell constables and analysts:** watch channels, triage the flagged feed, mark false positives.
+- **Inspectors / DSPs:** escalate cases, track new channels, add new slang, and send evidence to senior officers.
+- **Senior officers:** see district hotspots, cross-channel networks, and a draft Section 63 evidence report.
+
+### What it is not
+PRAHARI only reads **public** content. It never joins private groups (invite links are skipped), never messages or buys from anyone, and never logs into someone else's account. Its reports are **drafts** to support a legal certificate; an officer must review and sign them.
 
 ---
 
-## Platform Visual Showcase
-
-### 1. Hardware Tactical Console & Synthesizer
-*Hardware-style cyber enclave with real-time signal inspection, live Web Audio API synthesis, and animated waveform visualizer.*
-![Tactical Console](docs/screenshots/01-hero-console.png)
-
----
-
-### 2. Live Surveillance Command Center & GIS Rajasthan Map
-*Geospatial intelligence mesh covering all 41 Rajasthan districts with real-time criminal syndicate arcs, radar sweeps, and live signal telemetry.*
-![Command Center](docs/screenshots/02-command-center.png)
-
----
-
-### 3. Interactive 3D Case-Specific Entity Topology Graph
-*Force-directed 3D network visualizing the nexus between suspect handles, phone numbers, UPI escrow IDs, crypto wallets, and crime categories.*
-![3D Entity Topology](docs/screenshots/03-3d-topology.png)
-
----
-
-### 4. Skeuomorphic Forensic Dossier (Evidence Scrapbook Binder)
-*Investigative case binder laid out across a detective's desk with tilted polaroids, brass paperclips, raw-text transcript, and interactive 3D Red Wax Seal.*
-![Forensic Dossier](docs/screenshots/04-forensic-dossier.png)
-
----
-
-### 5. 3D Embossed Leather Case Archive Shelf
-*Toggleable case register shelf view displaying 3D embossed leather volumes (Narcotics, Arms Trade, Document Forgery) that open smoothly into the binder.*
-![Archive Shelf](docs/screenshots/05-archive-shelf.png)
-
----
-
-### 6. Prototype Report Export
-*Demonstration report with the source label and raw text SHA-256 digest. It is not a legal certificate.*
-![Prototype report PDF](docs/screenshots/06-prototype-report-pdf.png)
-
----
-
-### 7. Global Cross-Case OSINT Search (Cmd + K / Ctrl + K)
-*Tactical command palette overlay with real-time entity type auto-detection (UPI, phone, handle, crypto wallet, district) and one-click demo pivots.*
-![Global OSINT Search](docs/screenshots/07-global-osint-search.png)
-
----
-
-### 8. Inter-District Demo Record Matches & Geospatial Mesh
-*Synthetic example showing how matching records can be grouped by district. Counts are not a risk score or a verified syndicate finding.*
-![Inter-District Syndicate Matrix](docs/screenshots/08-inter-district-syndicate-matrix.png)
-
----
-
-## Core Capabilities & Features
-
-### 1. Multi-Dialect NLP & Coded Criminal Slang Detection
-- **Four Core Crime Verticals**:
-  - **Narcotics**: Detects *afeem*, *charas*, *doda post*, *chitta*, *ice*, *MDMA*, *mephedrone*, and synthetic score keywords.
-  - **Illegal Arms**: Identifies country-made *desi katta*, *tamancha*, *.32 bore pistols*, *live cartridges*, and bypass drop points.
-  - **Forged Documents**: Flags fake *Aadhaar/PAN* cards, biometric bypasses, forged marksheets, and fake driving licenses.
-  - **Mule Accounts**: Detects rented *KYC bank kits*, current accounts with ATM kits, net-banking SIM cards, and USDT crypto arbitrage.
-- **Dialect Support**: Hindi, Hinglish, Marwari/Rajasthani regional slang, Romanized terms, and disguised emoji ciphers.
-- **Context rules, not just keywords**: a single keyword is not enough ("Chitta village fair on Sunday" is not flagged); it needs a sale context (offer, price, contact, quantity) or a second matched term. News, warnings and shop notices ("Police seized 5 kg of ganja", "Beware of fake Aadhaar scams") need an explicit offer to sell. One emoji alone never flags.
-- **Evasion handling**: spaced or spelled-out digits (`9 0 0 0...`, `nine zero...`, `nau shunya...`), Devanagari and full-width digits, zero-width characters, look-alike Cyrillic/Greek letters, leetspeak (`ch1tta`), spaced letters, and UPI IDs written as `name (at) upi` or `name dot user at upi`. The stored text and its SHA-256 are never changed; identifiers are extracted from a normalised copy.
-- **SIM-card trade** (pre-activated / no-KYC / bulk SIMs) is detected under the financial category. Each flagged post also gets a **direction** (selling, buying, rent offered, rent wanted) and a **platform** field.
-- **Shared identifiers are not links**: generic handles (`@admin`, `@support`), placeholder numbers (`9999999999`) and toll-free numbers are reported separately and never create graph links or cross-channel risk. UPI IDs, handles and `0x` wallets are lower-cased before linking, so `Raj.Pay@OKSBI` and `raj.pay@oksbi` are one node.
-
-### 2. Rajasthan Tactical GIS Surveillance Map
-- **High-Resolution Geo-Mesh**: Interactive MapLibre map of all 41 districts of Rajasthan (bundled boundaries; falls back to a plain dark basemap if map tiles cannot load).
-- **Dynamic Threat Coloring**: Categorizes jurisdictions into `CRITICAL`, `HIGH`, `ELEVATED`, and `MODERATE` based on live signal density.
-- **Syndicate Arcs**: Visualizes interstate and inter-district trade corridors (e.g., Mewat-Alwar weapons corridor, Sri Ganganagar border drops, Jaipur-Bikaner narcotics transit).
-- **One-Click Case Dossier Access**: Clicking any district instantly filters intelligence and allows opening its dedicated forensic dossier.
-
-### 3. 3D Force-Directed Cross-Channel Topology Engine
-- **Entity Resolution**: Automatically extracts and links:
-  - **UPI IDs**: `raj.pay@oksbi`, `alwar.drop@paytm`, etc.
-  - **Phone / WhatsApp**: Standardized Indian telecom numbers (`+91 9876543210`).
-  - **Telegram Handles**: Public channel broadcasts and seller usernames.
-  - **Cryptocurrency Wallets**: Bitcoin (`bc1q...`), USDT (TRC-20), and Ethereum addresses.
-- **Case-Specific Graphs**: Selecting any case dynamically isolates that entity's first-degree and second-degree nexus with radial and orbital node distributions.
-
-### 4. Investigative Scrapbook Forensic Dossier
-- **Physical Evidence Collage**: Organizes digital seizures into tangible exhibits with brass paperclips, sample Telegram-style screenshots, and threat tags.
-- **Cryptographic Barcode**: Displays full SHA-256 integrity hash with one-click verification and clipboard copy.
-- **Interactive 3D Red Wax Seal Stamp**: Clicking the wax seal triggers a mechanical audio effect and generates a clearly labeled prototype report.
-- **Archive Volumes Shelf**: 3D embossed leather book interface allowing investigators to browse cases categorized by criminal volume.
-
-### 5. Content Digest
-- SHA-256 is computed over the UTF-8 bytes of the displayed raw text.
-- The digest can help detect later text changes. It does not authenticate source data, establish chain of custody, or create a legal certificate.
-- Precision tabular grid with dynamic height adjustment preventing any text overflow.
-
-### 5b. Analyst workflow, audit log and export
-- **Re-verify hash**: the dossier can ask the server to re-hash the text it has stored now and compare it with the digest recorded at capture (detects a changed record; says nothing about who captured it).
-- **Status workflow**: `NEW -> REVIEWING -> ESCALATED / FALSE POSITIVE / CLOSED`, with a note. Status lives in its own table, so working a case never changes the evidence record.
-- **Audit trail**: every ingest, status change, hash re-verification and export is logged in a hash-chained table (each entry stores the hash of the previous one, so editing or deleting an old row is detected by `GET /api/audit/verify`). There are no user accounts: the analyst name is typed in, so the log shows who *said* they acted.
-- **Export**: alerts as CSV or JSON (`GET /api/export`), with spreadsheet-formula neutralisation for untrusted text.
-- **Re-import safe**: the same message (same channel, same exact text, same source timestamp) is never stored twice; the import reports how many were skipped.
-- **Screenshots / images**: OCR runs in the browser (self-hosted tesseract.js, no CDN) or on the server when `tesseract` is installed; the image gets a SHA-256 and a perceptual hash, so the same picture re-posted in another channel (even resized or re-compressed) is linked in the graph and adds to the risk score. The image file itself is not stored.
-
-### 5b-2. Channel watchlist, auto-discovery and officer keywords
-- **Watchlist tab**: every channel from imported data is tracked with post/flag counts. A channel mentioned in a flagged post (t.me link, @mention, forward) is added automatically, with the post that led to it; on the PS02 data the 13 exported channels lead to 9 more. Channels added by an officer are read live from their public Telegram preview every 15 minutes; names from imported data are not read live unless an inspector switches it on.
-- **Keywords**: inspectors add new slang (category + strength) that applies to new messages at once, with a list of earlier messages that contain it. The system also proposes candidate slang and lists "possibly missed" messages (unflagged posts linked to flagged activity) for officers to review.
-
-### 5c. PS02 demo dataset and complaint cross-check
-- **Import the whole dataset**: Import Intel > CSV / JSON > *Choose dataset folder* takes the `PS02_demo_data` folder: all 13 Telegram Desktop exports (`result.json`) and `posts.csv` (1,787 text posts, about 7 s locally). Author, forwarded-from (shown as a `FORWARDED FROM` graph edge), IST time, location tag and image name are kept. Picture-only posts (63, no caption) are read with OCR in the browser during the same import (each unique picture once; tick box on by default), stored under their channel with the post's own time, and classified like text posts.
-- **Our evaluation on it** (`python backend/eval/eval_ps02.py /path/to/PS02_demo_data`): we labelled the 215 unique texts ourselves (`backend/eval/ps02_labels.json`, keyed by SHA-256, no post text; *not* the official answer key). Before tuning: precision 86.6%, recall 33.4%. After: 100% / 100% on 1,709 posts, 0 false flags on the 842 normal posts. Split by template family, the held-out half scored 100% before any of its errors were looked at. The dataset is template-generated, so this says the rules cover these patterns; it does not predict real-world accuracy.
-- **Posters**: three OCR passes (as uploaded, grey upscaled copy, 5x5 median-denoised copy), English + Hindi, then border noise (`|`, `!`, `«`, lone matras) is dropped before classifying. On the 18 posters: 14/18 categories right and 17/19 expected identifiers found, same in the browser (tesseract.js) and on the server (one English pass: 11/18, 14/19). Misses: two posters whose only drug signal is emoji (OCR cannot read emoji), a heavily stylised one, and a USDT wallet that comes out garbled.
-- **Complaint cross-check (Suspect Repository)**: Import Intel > Complaints (NCRP) uploads the complaint CSVs at run time. Only the acknowledgement number, district, police station, category, date and suspect identifiers are stored; complaint text and names are discarded, masked emails ignored. A post whose UPI / phone / handle / bank account / wallet matches a complaint gets +2 risk, an `IN N COMPLAINTS` badge and the ack numbers. These files are real data: they are in `.gitignore`, never committed or bundled. Set `PRAHARI_ADMIN_TOKEN` on the server to require a token for upload/clear.
-
-### 6. Tactical Web Audio Sound Engine
-- 100% synthesized in real time via the browser's native **Web Audio API** (zero external MP3 dependencies).
-- Mechanical button clicks, futuristic radar pings, digital lock-on chimes, smooth paper-turning sweeps, and low-frequency wax seal stamps.
-- Synchronized between the hero hardware console and the command center header.
-
-### 7. Global Cross-Case OSINT Search & Inter-District Syndicate Matrix (Cmd + K / Ctrl + K)
-- **Instant Cross-Referencing**: Persistent search bar trigger and global hotkey `Cmd + K` / `Ctrl + K` allowing investigators to query any token across all Rajasthan districts, Telegram channels, and forensic evidence records in milliseconds.
-- **Entity Type Auto-Detection**: Live pill detection for `UPI ID`, `PHONE / WHATSAPP`, `TELEGRAM HANDLE`, `CRYPTO WALLET`, `DISTRICT`, and `KEYWORD`.
-- **Inter-District Record Matches**: Summarizes matching records and channels by district. It does not score threat or establish a real-world syndicate.
-- **Actionable 1-Click Pivots**: Directly plot the multi-district mesh on the GIS map with glowing animated pulse rings and a floating jurisdiction banner, inspect in 3D topology, or open the forensic dossier.
-
----
-
-## Technical Architecture
+## How it works
 
 ```
-                                  ┌────────────────────────┐
-                                  │   Public OSINT Data    │
-                                  │ (Telegram, Web, Feeds) │
-                                  └───────────┬────────────┘
-                                              │
-                                              ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 FASTAPI PYTHON BACKEND                                 │
-│                                                                                        │
-│   ┌────────────────────┐     ┌───────────────────────┐     ┌───────────────────────┐   │
-│   │ Telegram Preview  │ ──► │ Rules Based Classifier│ ──► │ SQLite Prototype DB  │   │
-│   │  (on request)     │     │  (keyword matching)   │     │   (configurable)     │   │
-│   └────────────────────┘     └───────────────────────┘     └───────────┬───────────┘   │
-│                                                                        │               │
-│                                REST API & Live WebSockets              ▼               │
-└─────────────────────────────────────────────┬──────────────────────────────────────────┘
-                                              │
-                                              ▼
-┌────────────────────────────────────────────────────────────────────────────────────────┐
-│                                   VITE + REACT 18 SPA                                  │
-│                                                                                        │
-│   ┌────────────────────┐     ┌───────────────────────┐     ┌───────────────────────┐   │
-│   │ Tactical Command   │     │ 3D Entity Topology    │     │  Forensic Dossier     │   │
-│   │ Center & GIS Map   │     │ (Force Graph Engine)  │     │  (Scrapbook & Books)  │   │
-│   └────────────────────┘     └───────────────────────┘     └───────────┬───────────┘   │
-│                                                                        │               │
-│                                                                        ▼               │
-│                                                            ┌───────────────────────┐   │
-│                                                            │ Prototype Report      │   │
-│                                                            │ (text digest only)    │   │
-│                                                            └───────────────────────┘   │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+ Public Telegram channels ─┐
+ Telegram Desktop exports ─┤      ┌──────────────────────── FastAPI backend ────────────────────────┐
+ CSV / JSON social exports ┼────► │ 1 Collect → 2 Classify → 3 Extract → 4 Link → 5 Locate → 6 Seal │
+ Pasted text / screenshots ┤      │        (slang rules +   (phones, UPI,  (graph)  (district)  (SHA-256,
+ NCRP complaint files ─────┘      │         optional AI)     wallets…)                          Ed25519 chain)
+                                  └──────────────┬───────────────────────────────────────────────────┘
+                                                 │ REST API + live WebSocket
+                                                 ▼
+                        React dashboard: feed · map · graph · dossier · alerts · watchlist
 ```
+
+1. **Collect:** read public channels through the official **Telegram API** (Telethon) or, if that is not configured, the public `t.me/s/` preview. Also accepts Telegram Desktop exports, CSV/JSON, pasted text, screenshots (OCR) and NCRP complaint files.
+2. **Classify:** a slang lexicon of 343 Hindi, Hinglish, English and emoji terms scores each post for **Drugs, Arms, Documents, or Financial (mule accounts / SIMs)**. Optional Google Gemini second opinion for posts the rules are unsure about.
+3. **Extract:** phone numbers, UPI IDs, crypto wallets, bank accounts, IFSC codes and @handles, even when disguised (`9 8 7…`, `name (at) upi`, look-alike letters).
+4. **Link:** the same identifier in two posts joins them in the entity graph. Generic numbers (helplines, `9999999999`, `@admin`) are never used for linking.
+5. **Locate:** a post is placed on the Rajasthan map only when its text names one of the 41 districts. PRAHARI does not guess locations.
+6. **Seal:** every post gets a SHA-256 hash, an Ed25519-signed link in an append-only chain, and an entry in a tamper-evident audit log.
 
 ---
 
-## Getting Started
+## The confidence score, simply
 
-### Prerequisites
-- **Node.js** >= 18.0.0
-- **Python** >= 3.10
-- **Git**
+The score is a **rule-match strength, not a probability**:
 
-### 1. Clone the Repository
+- Every slang term has a weight, e.g. `desi katta` 0.98, `chitta` 0.96, `fake aadhaar` 0.98, `KYC account rent` 0.96, `5g` 0.60.
+- **Ambiguous words** (`charas`, `pistol`, `ATM card`…) count only when the post reads like a sale (*available, DM, price, delivery, UPI, rent, milega*…): alone they are capped at 60%, with sale words at 80%, with a second term at 86%.
+- **News and awareness posts** ("police seized…", "beware of…") need an explicit offer to sell.
+- Each extra matched term adds up to +3% (maximum 99%). **Posts below 70% are not flagged.**
+- Optional AI: unsure posts (below 85%) can get a Gemini second opinion; AI scores are capped at 95%, and bulk imports are limited to 25 AI checks per file so they stay fast.
+- The **confidence slider** in the Command Center only hides lower-scoring posts from view; nothing is deleted.
+
+Example: *"Chitta available Jaipur, 5g, advance on UPI"* → `chitta` + sale words + 3 terms → **98%, DRUGS**.
+
+---
+
+## Features
+
+### Command Center
+- **Signals feed** of flagged posts with category, confidence, highlighted slang and identifiers; filters by category and confidence.
+- **Rajasthan map** of all 41 districts: hotspots, syndicate arcs between districts that share an identifier, and a count of posts that named no district.
+- **High-confidence side alerts** (>85%) on every tab, with *Open dossier* / *View on map*.
+- **Global search** (`Cmd/Ctrl + K`) across channels, identifiers and keywords.
+
+### Entity Topology (network graph)
+- **Case topology:** one post's identifiers and every post that shares them.
+- **Global graph:** the most-connected entity in the centre, **10 seeds on ring 1**, and up to four more rings of what links to them, ring by ring. Only ring 1 is lit at first; **hover a seed to light up just its branch**, click to pin it. Outer rings are drawn as light dots so hundreds of entities stay smooth.
+- **Fingerprint radar** for every identifier: mentions, crime categories, districts, time span, financial links and average confidence, computed over every stored post.
+
+### Forensic Dossier
+- Case file per post: raw text, SHA-256, server re-verification, extracted identifiers and source label.
+- **Draft Section 63 BSA 2023 report (PDF)** with a cited **factual summary** (every sentence ends with the message IDs it rests on), the officer declaration (Part A), cryptographic verification (Part B) and the referenced messages with their hashes.
+- **Direct Mail Evidence:** type only the recipient's e-mail; subject, message and the PDF are filled in and sent over SMTP (or logged as a dry run when SMTP is not configured). Inspector rank or above.
+- **Fingerprint comparison:** click two identifiers to compare their radars side by side.
+
+### Watchlist & keywords
+- Track channels, read them live, and **auto-discover** new channels mentioned in flagged posts; *Track all* for the review queue.
+- **Import a list** of up to 500 `t.me` links (one per line); new channels are read at once, 4 at a time.
+- **Officer keywords** (new slang with strength) apply immediately and show earlier posts they would have caught; PRAHARI also **suggests possible new slang**.
+
+### Import Intel
+- **Telegram channels:** paste 1–50 links, *Scan all channels live*; posts stream to the feed as each channel finishes.
+- **Files:** Telegram `result.json`, CSV/JSON, or a whole dataset folder. Files that are not posts (a channel list, a list of news reports) are recognised and their public channels offered for tracking, never turned into fake posts.
+- **Screenshots** (OCR in the browser, perceptual-hash matching of re-posted images) and **NCRP complaints** (identifier matches add risk and an `IN N COMPLAINTS` badge).
+
+### Security & roles
+- Officer accounts with ranks **CONSTABLE < INSPECTOR < DSP < ADMIN** (JWT sessions, scrypt-hashed passwords). Escalating, closing, dispatching evidence and managing channel lists need INSPECTOR or above.
+- Append-only SQLite records, Ed25519-signed hash chain, hash-chained audit log naming the signed-in officer.
+
+---
+
+## Measured results
+
+| What | Result |
+|---|---|
+| Rules on 50 held-out synthetic posts | **95.8% precision, 92.0% recall** (checked by a backend test) |
+| PS02 demo dataset (1,787 posts, 13 exports + `posts.csv`) | full folder imports in **~40 s**; 100% / 100% against our own labels of the 215 unique texts (template-generated data, so this shows rule coverage, not real-world accuracy) |
+| Import speed | ~2 s for 500 posts; rules take about 1 ms per post |
+| Backend tests | 194 passing (`pytest`) |
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, MapLibre, jsPDF, tesseract.js · hosted on **Vercel** |
+| Backend | Python, FastAPI, SQLite, Telethon (Telegram API), PyNaCl (Ed25519), optional Google Gemini · hosted on **Render** |
+| Live updates | WebSocket stream (`/ws/stream`): new posts, channel scan progress |
+
+---
+
+## Run it locally
+
+**Requirements:** Node.js 18+, Python 3.10+.
+
 ```bash
-git clone https://github.com/sanskaar-tiwari/prahari-osint.git
-cd prahari-osint
-```
-
-### 2. Frontend Setup & Launch
-```bash
-# Install frontend dependencies
+git clone https://github.com/ShivanshS35/Hacka.git
+cd Hacka
 npm install
-
-# Start Vite development server
-npm run dev
+npm run dev            # frontend on http://localhost:5173
 ```
-Open **`http://localhost:5173`** in your browser.
 
-### 3. Backend Setup & Launch (Optional for Cloud Feed)
 ```bash
-# Navigate to backend directory
 cd backend
-
-# Create and activate Python virtual environment
-python3 -m venv venv
-source venv/bin/activate    # On Windows: venv\Scripts\activate
-
-# Install backend requirements
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-
-# Required: a random access token for the API (the server refuses to start without one)
-# Recommended: a fixed secret for signing officer logins (otherwise logins reset on every restart)
+export PRAHARI_API_TOKEN=$(python -c 'import secrets; print(secrets.token_urlsafe(32))')
 export PRAHARI_JWT_SECRET=$(python -c 'import secrets; print(secrets.token_urlsafe(48))')
-
-# Launch FastAPI server with Uvicorn
-python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn main:app --host 127.0.0.1 --port 8000
 ```
-The FastAPI documentation will be accessible at **`http://localhost:8000/docs`** (use the **Authorize** button with the token).
 
-**Demo officers** (seeded into an empty database for evaluation; set `PRAHARI_SEED_DEMO_OFFICERS=0` to disable). Password for all three: `Prahari@2026`.
+API docs: `http://localhost:8000/docs`. Tests: `cd backend && python -m pytest -q`.
 
-| Username | Officer | Rank | Can escalate / close |
-|---|---|---|---|
-| `inspector_alwar` | Vikram Singh Rathore, RJ-CY-4412, Alwar | INSPECTOR | yes |
-| `dsp_jaipur` | Ananya Sharma, RJ-IPS-1092, Jaipur Rural | DSP | yes |
-| `constable_ganganagar` | Manish Meena, RJ-CY-7821, Sri Ganganagar | CONSTABLE | no (triage only) |
+**Demo officers** (seeded into an empty database; disable with `PRAHARI_SEED_DEMO_OFFICERS=0`), password `Prahari@2026`:
 
-On first start the backend creates its Ed25519 signing key at `backend/keys/station_ed25519.key` (permissions `0600`, git-ignored) and prints a warning to back it up.
+| Username | Officer | Rank |
+|---|---|---|
+| `inspector_alwar` | Vikram Singh Rathore, Alwar | INSPECTOR |
+| `dsp_jaipur` | Ananya Sharma, Jaipur Rural | DSP |
+| `constable_ganganagar` | Manish Meena, Sri Ganganagar | CONSTABLE |
 
-### Hosted frontend/backend connection
+### Main settings (environment variables)
 
-For a hosted frontend, set Vercel's `VITE_API_URL` to the deployed FastAPI HTTPS origin and `VITE_WS_URL` to its secure WebSocket endpoint (`wss://…/ws/stream`). Set the backend's `PRAHARI_CORS_ORIGINS` to the exact deployed frontend origin (`*` is refused; Vercel preview URLs need an explicit `PRAHARI_CORS_REGEX` that matches only your project). Set `PRAHARI_JWT_SECRET` on the backend. Officers sign in with their own username and password; the session token is stored in their browser and never built into the frontend. The Vite API defaults point to `localhost`, so these variables are required for a hosted frontend to reach a hosted backend. See [backend deployment and SQLite persistence notes](backend/README.md#persistence-and-deployment).
+| Variable | Where | Purpose |
+|---|---|---|
+| `VITE_API_URL`, `VITE_WS_URL` | Vercel | Backend HTTPS URL and `wss://…/ws/stream` |
+| `PRAHARI_API_TOKEN`, `PRAHARI_JWT_SECRET` | Render | Service token and login-signing secret |
+| `PRAHARI_CORS_ORIGINS` | Render | Exact frontend origin(s) |
+| `TELEGRAM_API_ID`, `TELEGRAM_API_HASH`, `TELEGRAM_SESSION` | Render | Official Telegram collector (create the session with `backend/scripts/telegram_login.py`) |
+| `PRAHARI_SMTP_HOST`, `PRAHARI_SMTP_USER`, `PRAHARI_SMTP_PASS` (+ `_PORT`, `_FROM`) | Render | Real e-mail for Direct Mail Evidence; without them sends are logged dry runs |
+| `PRAHARI_DISPATCH_ALLOWED_DOMAINS` | Render | Optional allowlist of recipient domains |
 
-> **Note on Standalone Mode**: When running without the Python backend, PRAHARI automatically operates in autonomous simulation mode using authentic cryptographic digests and mock telemetry so all features (GIS map, 3D topology, and PDF export) remain fully functional for evaluators.
+A Gemini key is optional and is entered by each user in the app (*AI settings*); it is never stored on the server.
+
+> **Hosting note:** on Render's free plan the SQLite database resets on every deploy, so data must be re-imported. A persistent disk or PostgreSQL fixes this.
 
 ---
 
-## Repository Structure
+## Repository structure
 
 ```
-prahari-osint/
-├── backend/
-│   ├── main.py              # FastAPI server, SQLite DB, WebSockets & REST endpoints
-│   ├── auth.py              # Bearer-token check for /api/* and the WebSocket
-│   ├── sign.py              # Ed25519 station key (PyNaCl): load/create, sign, verify
-│   ├── evidence.py          # Append-only records + signed hash chain, chain verification
-│   ├── requirements.txt     # Python dependencies (fastapi, uvicorn, pydantic, pynacl)
-│   └── prahari.db           # Persistent SQLite database for evidence and hashes
-├── docs/
-│   └── screenshots/         # High-resolution platform screenshots
-├── src/
-│   ├── components/
-│   │   ├── CommandCenter.tsx        # Tactical surveillance dashboard
-│   │   ├── EditorialShowcase.tsx    # High-impact landing page & hardware console
-│   │   ├── EntityTopologyPage.tsx   # Interactive 3D force-directed network graph
-│   │   ├── ForensicDossier.tsx      # Scrapbook binder with polaroids & wax seal
-│   │   ├── GlobalOsintSearchModal.tsx # Cross-case OSINT search & syndicate matrix (Cmd+K)
-│   │   ├── LiveInterceptFeed.tsx    # Real-time Telegram signal intercept feed
-│   │   ├── RajasthanMap.tsx         # Interactive 41-district GIS surveillance map (MapLibre)
-│   │   ├── TacticalCursor.tsx       # Custom illuminated cyber thruster cursor
-│   │   └── WarMonitorLiveApp.tsx    # Core multi-view application shell
-│   ├── data/
-│   │   └── mockData.ts              # Rajasthan telemetry, channels, and slang lexicons
-│   ├── utils/
-│   │   ├── audio.ts                 # Web Audio API real-time sound synthesizer
-│   │   └── pdfGenerator.ts          # Prototype report export
-│   ├── App.tsx                      # Root application component with transitions
-│   └── main.tsx                     # React application entry point
-├── package.json                     # Frontend dependencies & npm scripts
-├── tailwind.config.js               # Tactical dark palette and typography config
-├── vite.config.ts                   # Vite bundler configuration
-└── README.md                        # Documentation & setup guide
+backend/
+  main.py                 FastAPI app: ingest, scan, feed, graph, dossier, dispatch, WebSocket
+  classifier.py           Slang lexicon and confidence scoring
+  gemini_classifier.py    Optional AI second opinion (with per-import budget)
+  extractor.py            Phone / UPI / wallet / bank / handle extraction
+  graph_engine.py         Entity graph
+  telegram_api.py         Telethon collector · telegram_scraper.py: public preview reader
+  watchlist.py            Channel tracking, auto-discovery, background scanner
+  factual_summary.py      Cited summary for the evidence report
+  fingerprint.py          Six-axis identifier fingerprint
+  dataset_shape.py        Recognises files that are not posts
+  evidence.py, sign.py    Append-only records, Ed25519 hash chain
+  casework.py, auth.py    Case status, audit log, officer accounts and ranks
+  dispatch.py             SMTP evidence dispatch
+src/
+  components/             Dashboard shell, feed, map, topology, dossier, watchlist, import
+  utils/                  PDF report, fingerprints, factual summary, colours, audio
+  services/api.ts         API and WebSocket client
 ```
 
 ---
@@ -303,21 +216,13 @@ Electronic records in Indian courts are governed by **Section 63 of the Bharatiy
 
 **Known limitation:** someone with full control of the server holds both the database and the private key, and could rebuild and re-sign the entire chain. Record the output of `GET /api/chain/head` and `GET /api/pubkey` somewhere off the server (printout, e-mail, case file) at least daily so a rebuilt chain would be noticed. Records captured before this chain was added are reported as `unchainedRecords` and are not covered.
 
-## Evidence and data limitations
+## Limitations
 
-PRAHARI's SHA-256 value is computed over raw text only. The graph is reconstructed in memory from recent rows, and the app does not provide a verified acquisition process. The record store, evidence chain and audit log are tamper-evident (edits are detectable), but they are not a chain of custody, and someone who controls the server could rewrite them (see the limitation above). Image matching uses a 64-bit perceptual hash (distance 10 or less), which finds re-encoded or resized copies of the same picture, not similar-looking different pictures. The free hosting tier has no `tesseract` binary, so server-side OCR is off there; OCR in the browser still works (set `PRAHARI_SERVER_OCR=0` to test that path locally). Reports do not certify compliance with Section 65B or Section 63. Built-in records, district telemetry, and the animated feed are synthetic demonstrations.
-
----
-
-## R4C Hackathon 2026 Evaluation Rubric Alignment
-
-| Dimension | Manual Cyber Cell Analyst | PRAHARI Platform |
-| :--- | :--- | :--- |
-| **Monitoring Volume** | Manual review | One public preview request at a time; not continuous monitoring |
-| **Slang Detection** | Subjective, misses local dialects & emojis | Automated multi-dialect weighted NLP scoring |
-| **Entity Correlation** | Manual Excel lookup (Hours to Days) | Instant 3D graph topology resolution (< 3s) |
-| **Geospatial Mapping** | Static pins or disconnected spreadsheets | Interactive 41-district GIS mesh with criminal arcs |
-| **Evidence integrity** | Manual handling | Raw text digest shown in a prototype report; no legal certification |
+- Reads public content only; private groups and numeric-ID channels are skipped by design.
+- Location comes only from district names in the text (or a location column in imported files).
+- The confidence score is a rule strength, not a calibrated probability; officers make the final call.
+- The SHA-256 / signature chain shows a record has not changed since capture; it does not prove who captured it or when (no RFC 3161 timestamp), and someone controlling the server could rebuild it.
+- Reports are drafts in the Section 63 format, not certificates. Have the police legal cell review them.
 
 ---
 
