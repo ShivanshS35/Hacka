@@ -27,6 +27,12 @@ import { EntityNode, EntityEdge, InterceptPost, CrimeCategory } from '../types';
 import { sound } from '../utils/audio';
 import { prahariApi } from '../services/api';
 import { NodeAvatarCharacter } from './NodeAvatarCharacter';
+import { FingerprintLegend, FingerprintRadar } from './EntityRadar';
+import { computeFingerprint, type EntityFingerprint } from '../utils/entityFingerprint';
+import { categoryColour } from '../utils/categoryColours';
+
+// Node types that are identifiers and therefore have a fingerprint (not posts, districts or IFSC codes).
+const FINGERPRINT_TYPES = new Set<EntityNode['type']>(['upi', 'phone', 'telegram', 'crypto', 'bank_account']);
 
 interface EntityTopologyPageProps {
   selectedPost?: InterceptPost | null;
@@ -596,6 +602,11 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     };
   }, [currentGraphData.edges, selectedNode, nodePositionMap, activeCase]);
 
+  // Fingerprint of an identifier node over the current feed (cached per identifier and feed array).
+  const fingerprintOf = (node: EntityNode | null | undefined): EntityFingerprint | null =>
+    node && FINGERPRINT_TYPES.has(node.type) ? computeFingerprint(node.label, caseList) : null;
+  const selectedFingerprint = useMemo(() => fingerprintOf(selectedNode), [selectedNode, caseList]);
+
   // Case category dot color helper
   const getCategoryDot = (cat?: CrimeCategory | string) => {
     switch (cat) {
@@ -945,6 +956,16 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
                     hideInternalLabels={true}
                   />
 
+                  {/* fingerprint radar at the top-right, only for the hovered or selected identifier (keeps 100+ nodes cheap) */}
+                  {(isHovered || isSelected) && FINGERPRINT_TYPES.has(node.type) && (() => {
+                    const fp = fingerprintOf(node);
+                    return fp && fp.raw.mentions > 0 ? (
+                      <g className="pointer-events-none">
+                        <FingerprintRadar fp={fp} colour={categoryColour(fp.dominantCategory)} size={44} x={14} y={-72} />
+                      </g>
+                    ) : null;
+                  })()}
+
                   {/* SINGLE CLEAN PILL BADGE BELOW AVATAR (translateY +36px, Zero Overlap) */}
                   <g transform="translate(0, 36)" className="pointer-events-none select-none">
                     {/* Dark Translucent Glass Pill */}
@@ -1141,7 +1162,19 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
                     IDENTIFIER REF // {selectedNodeInfo.node.id}
                   </div>
                 </div>
+                {selectedFingerprint && (
+                  <div className="absolute top-2 right-2" title="Six-axis fingerprint of this identifier">
+                    <FingerprintRadar fp={selectedFingerprint} colour={categoryColour(selectedFingerprint.dominantCategory)} size={80} />
+                  </div>
+                )}
               </div>
+
+              {selectedFingerprint && (
+                <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-2">
+                  <div className="text-[11px] font-mono text-slate-400 uppercase">Fingerprint (current feed)</div>
+                  <FingerprintLegend fp={selectedFingerprint} colour={categoryColour(selectedFingerprint.dominantCategory)} compact />
+                </div>
+              )}
 
               {/* Observed graph context, not a threat score */}
               <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-2">

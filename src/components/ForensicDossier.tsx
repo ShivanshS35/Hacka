@@ -32,6 +32,9 @@ import { generateDossierPDF } from '../utils/pdfGenerator';
 import { collectReportContext } from '../utils/reportContext';
 import { DispatchToAuthority } from './DispatchToAuthority';
 import { INITIAL_INTERCEPTS } from '../data/mockData';
+import { FingerprintLegend, FingerprintRadar } from './EntityRadar';
+import { computeFingerprint } from '../utils/entityFingerprint';
+import { categoryColour } from '../utils/categoryColours';
 
 interface ForensicDossierProps {
   post: InterceptPost | null;
@@ -53,6 +56,11 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
   const caseList = allPosts.length > 0 ? allPosts : INITIAL_INTERCEPTS;
   const [activePost, setActivePost] = useState<InterceptPost>(() => post || caseList[0]);
   const [viewMode, setViewMode] = useState<DossierViewMode>('BINDER');
+  // Identifiers chosen for the fingerprint panel (at most two, for side-by-side comparison).
+  const [radarEntities, setRadarEntities] = useState<string[]>([]);
+  // Adds or removes an identifier from the fingerprint panel; a third choice replaces the oldest.
+  const toggleRadarEntity = (value: string) =>
+    setRadarEntities((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value].slice(-2)));
   const [copied, setCopied] = useState(false);
   const [dispatchOpen, setDispatchOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -575,27 +583,31 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
                       EXTRACTED CROSS-CHANNEL IDENTIFIERS:
                     </div>
                     <div className="flex flex-wrap gap-1.5">
-                      {activePost.entities.upis.map((u) => (
-                        <span key={u} className="px-1.5 py-0.5 rounded bg-white text-cyan-800 border border-stone-300 font-bold">
-                          UPI: {u}
-                        </span>
-                      ))}
-                      {activePost.entities.phones.map((p) => (
-                        <span key={p} className="px-1.5 py-0.5 rounded bg-white text-amber-800 border border-stone-300 font-bold">
-                          TEL: {p}
-                        </span>
-                      ))}
-                      {activePost.entities.wallets.map((w) => (
-                        <span key={w} className="px-1.5 py-0.5 rounded bg-white text-rose-800 border border-stone-300 font-bold">
-                          CRYPTO: {w.slice(0, 8)}…{w.slice(-4)}
-                        </span>
-                      ))}
-                      {activePost.entities.handles.map((h) => (
-                        <span key={h} className="px-1.5 py-0.5 rounded bg-white text-purple-800 border border-stone-300 font-bold">
-                          HANDLE: {h}
-                        </span>
-                      ))}
+                      {[
+                        ...activePost.entities.upis.map((v) => ({ v, label: `UPI: ${v}`, tone: 'text-cyan-800' })),
+                        ...activePost.entities.phones.map((v) => ({ v, label: `TEL: ${v}`, tone: 'text-amber-800' })),
+                        ...activePost.entities.wallets.map((v) => ({ v, label: `CRYPTO: ${v.slice(0, 8)}…${v.slice(-4)}`, tone: 'text-rose-800' })),
+                        ...(activePost.entities.bankAccounts ?? []).map((v) => ({ v, label: `A/C: ${v}`, tone: 'text-emerald-800' })),
+                        ...activePost.entities.handles.map((v) => ({ v, label: `HANDLE: ${v}`, tone: 'text-purple-800' })),
+                      ].map(({ v, label, tone }) => {
+                        const on = radarEntities.includes(v);
+                        return (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() => toggleRadarEntity(v)}
+                            aria-pressed={on}
+                            title={on ? 'Hide fingerprint' : 'Show fingerprint (pick two to compare)'}
+                            className={`px-1.5 py-0.5 rounded border font-bold ${tone} ${on ? 'bg-amber-100 border-amber-600 ring-1 ring-amber-600' : 'bg-white border-stone-300 hover:border-stone-500'}`}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
+                    {(activePost.entities.upis.length + activePost.entities.phones.length + activePost.entities.wallets.length + activePost.entities.handles.length) > 0 && (
+                      <div className="text-[9px] text-stone-600">Click an identifier to see its fingerprint; pick two to compare.</div>
+                    )}
                   </div>
                 </div>
 
@@ -860,6 +872,52 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
           )}
         </AnimatePresence>
       </div>
+
+      {/* Fingerprint panel: one or two identifiers side by side */}
+      <AnimatePresence>
+        {radarEntities.length > 0 && (
+          <motion.aside
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={{ duration: 0.2 }}
+            aria-label="Identifier fingerprints"
+            className="fixed right-4 top-20 z-40 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0C101A]/95 p-4 shadow-2xl backdrop-blur-md"
+            style={{ width: radarEntities.length > 1 ? 'min(580px, calc(100vw - 32px))' : 'min(300px, calc(100vw - 32px))' }}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <span className="font-mono text-[11px] font-bold tracking-wider text-slate-300">
+                {radarEntities.length > 1 ? 'FINGERPRINT COMPARISON' : 'IDENTIFIER FINGERPRINT'}
+              </span>
+              <button onClick={() => setRadarEntities([])} aria-label="Close fingerprints" className="rounded p-1 text-slate-400 hover:text-white focus-visible:ring-2 focus-visible:ring-cyan-400/60">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className={`grid gap-4 ${radarEntities.length > 1 ? 'sm:grid-cols-2' : ''}`}>
+              {radarEntities.map((value) => {
+                const fp = computeFingerprint(value, caseList);
+                const colour = categoryColour(fp.dominantCategory);
+                return (
+                  <div key={value} className="flex flex-col items-center gap-2">
+                    <div className="flex w-full items-center gap-2">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} aria-hidden />
+                      <span className="truncate font-mono text-xs text-white" title={value}>{value}</span>
+                      <span className="ml-auto shrink-0 font-mono text-[9px] text-slate-500">{fp.dominantCategory ?? 'NO CATEGORY'}</span>
+                      <button onClick={() => toggleRadarEntity(value)} aria-label={`Remove ${value}`} className="shrink-0 rounded p-0.5 text-slate-500 hover:text-white">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <FingerprintRadar fp={fp} colour={colour} size={240} showAxisLabels />
+                    <div className="w-full">
+                      <FingerprintLegend fp={fp} colour={colour} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
 
       {/* ======================================================== */}
       {/* 4. EXPANDED EVIDENCE LIGHTBOX MODAL                      */}

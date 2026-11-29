@@ -6,6 +6,7 @@ import { prahariApi } from '../services/api';
 import { selectAndLayout } from '../utils/graphLayout';
 import { sound } from '../utils/audio';
 import { NodeAvatarCharacter } from './NodeAvatarCharacter';
+import { CATEGORY_COLOURS } from '../utils/categoryColours';
 
 interface EntityGraphProps {
   onSelectEntity?: (entity: EntityNode) => void;
@@ -141,10 +142,7 @@ export const EntityGraph: React.FC<EntityGraphProps> = ({ onSelectEntity }) => {
       case 'crypto':
         return '#F43F5E';
       case 'post': {
-        if (node.category === 'DRUGS') return '#F43F5E';
-        if (node.category === 'FINANCIAL') return '#10B981';
-        if (node.category === 'ARMS') return '#F59E0B';
-        if (node.category === 'DOCUMENTS') return '#818CF8';
+        if (node.category && node.category !== 'UNCLASSIFIED') return CATEGORY_COLOURS[node.category];
         return '#38BDF8';
       }
       default:
