@@ -232,6 +232,8 @@ Electronic records in Indian courts are governed by **Section 63 of the Bharatiy
   - LinkedIn: [sanskaar-tiwari](https://www.linkedin.com/in/sanskaar-tiwari/)
   - Email: [sanskaar0tiwari@gmail.com](mailto:sanskaar0tiwari@gmail.com)
   - GitHub: [@sanskaar-tiwari](https://github.com/sanskaar-tiwari)
+- **Developer**: Shivansh Singh
+  - GitHub: [@ShivanshS35](https://github.com/ShivanshS35)
 - **Context**: R4C Hackathon 2026 concept demonstration; no official agency endorsement is implied.
 - Dedicated to modernizing cyber defense, dark web surveillance, and illicit trade prevention for law enforcement agencies across India.
 
