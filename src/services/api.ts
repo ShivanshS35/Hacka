@@ -219,6 +219,9 @@ export class NotPostsError extends Error {
   }
 }
 
+/** Longest wait for one uploaded file before the import moves on to the next. */
+const INGEST_TIMEOUT_MS = 180_000;
+
 export const prahariApi = {
   /**
    * Check if the real Python backend is running
@@ -362,17 +365,34 @@ export const prahariApi = {
     platform?: Platform,
     /** Column holding the message text, when the officer picks one for a table PRAHARI could not read by itself. */
     textColumn?: string,
-  ): Promise<{ filename: string; ingested_count: number; duplicates_skipped?: number; image_only_skipped?: number; records: InterceptPost[] }> {
+  ): Promise<{
+    filename: string;
+    ingested_count: number;
+    duplicates_skipped?: number;
+    image_only_skipped?: number;
+    /** AI second opinions used for this file (null when no Gemini key was sent). */
+    ai?: { checked: number; skipped: number; stoppedBecause: string | null } | null;
+    records: InterceptPost[];
+  }> {
     const formData = new FormData();
     formData.append('file', file);
     if (platform && platform !== 'UNKNOWN') formData.append('platform', platform);
     formData.append('analyst', getAnalystName());
     if (textColumn) formData.append('text_column', textColumn);
-    const res = await apiFetch(`${API_BASE_URL}/ingest/file`, {
-      method: 'POST',
-      headers: geminiHeaders(),
-      body: formData,
-    });
+    let res: Response;
+    try {
+      res = await apiFetch(`${API_BASE_URL}/ingest/file`, {
+        method: 'POST',
+        headers: geminiHeaders(),
+        body: formData,
+        signal: AbortSignal.timeout(INGEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      if (err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+        throw new Error(`no reply within ${INGEST_TIMEOUT_MS / 60000} minutes (the server may still finish it; refresh the feed in a minute)`);
+      }
+      throw new Error('server not reachable');
+    }
     if (!res.ok) {
       let message = `File ingestion failed (${res.status})`;
       try {

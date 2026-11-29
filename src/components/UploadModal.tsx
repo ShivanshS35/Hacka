@@ -364,15 +364,22 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     setIsProcessing(true);
     sound.playClick();
     setNotPosts([]);
-    let added = 0, skipped = 0, imageOnly = 0;
+    let added = 0, skipped = 0, imageOnly = 0, aiChecked = 0, aiSkipped = 0;
     const failed: string[] = [];
     const described: { file: File; detail: NotPostsDetail }[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const label = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
       setStatusMessage(`Importing ${i + 1} / ${files.length}: ${label}`);
+      // a running timer so a slow server never looks like a frozen page
+      const started = Date.now();
+      const ticker = window.setInterval(() => {
+        setStatusMessage(`Importing ${i + 1} / ${files.length}: ${label} (${Math.round((Date.now() - started) / 1000)} s)`);
+      }, 1000);
       try {
         const res = await prahariApi.ingestFile(file, platform);
+        aiChecked += res?.ai?.checked ?? 0;
+        aiSkipped += res?.ai?.skipped ?? 0;
         skipped += res?.duplicates_skipped ?? 0;
         imageOnly += res?.image_only_skipped ?? 0;
         if (res?.records?.length) {
@@ -382,6 +389,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       } catch (err) {
         if (err instanceof NotPostsError) described.push({ file: err.file, detail: err.detail });
         else failed.push(`${label} (${err instanceof Error ? err.message : 'failed'})`);
+      } finally {
+        window.clearInterval(ticker);
       }
     }
     setNotPosts(described);
@@ -422,6 +431,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     const notes = [
       skipped ? `${skipped} already stored and skipped` : '',
       pictures ? `${pictures} picture-only posts read with OCR` : '',
+      aiSkipped ? `AI double-checked ${aiChecked} unsure post${aiChecked === 1 ? '' : 's'}; ${aiSkipped} more used the keyword rules only (AI is limited per file so imports stay fast)` : '',
       imageOnly ? `${imageOnly} picture-only posts need the Screenshot / Image tab` : '',
       described.length ? `${described.length} file${described.length > 1 ? 's' : ''} held no posts (see below)` : '',
       failed.length ? `${failed.length} file${failed.length > 1 ? 's' : ''} not imported: ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '...' : ''}` : '',

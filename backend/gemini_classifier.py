@@ -219,7 +219,38 @@ def self_test(key: str) -> Dict[str, Any]:
     return {"ok": False, "model": model, "status": status, "tried": list(_last_tried), "available": _available[:12]}
 
 
-def hybrid_classify(text: str, key: Optional[str]) -> Dict[str, Any]:
+class AiBudget:
+    """Limits AI calls in one bulk import so a file never waits minutes on Gemini (one call per row, in series).
+
+    At most `max_calls` calls and `seconds` of wall time; the first failed call (bad key, quota, timeout) stops
+    further calls for the rest of the import. Rows past the budget keep the keyword-rule result.
+    """
+
+    def __init__(self, max_calls: int = 25, seconds: float = 20.0):
+        self.max_calls, self.seconds = max_calls, seconds
+        self.started = time.time()
+        self.calls = 0
+        self.skipped = 0
+        self.stopped: Optional[str] = None
+
+    # True if one more AI call may be made now; otherwise counts the row as skipped.
+    def allow(self) -> bool:
+        if self.stopped is None and self.calls >= self.max_calls:
+            self.stopped = "call_limit"
+        if self.stopped is None and time.time() - self.started > self.seconds:
+            self.stopped = "time_limit"
+        if self.stopped:
+            self.skipped += 1
+            return False
+        self.calls += 1
+        return True
+
+    # Summary for the API response.
+    def report(self) -> Dict[str, Any]:
+        return {"checked": self.calls, "skipped": self.skipped, "stoppedBecause": self.stopped}
+
+
+def hybrid_classify(text: str, key: Optional[str], budget: Optional[AiBudget] = None) -> Dict[str, Any]:
     """Lexicon first; Gemini only for unsure/empty results. Always returns a classify_text-shaped dict."""
     base = classify_text(text)
     base["ai"] = {"assisted": False, "status": "no_key"}
@@ -228,9 +259,14 @@ def hybrid_classify(text: str, key: Optional[str]) -> Dict[str, Any]:
     if base["categories"] and base["confidence"] >= LEXICON_CONFIDENT:
         base["ai"]["status"] = "lexicon_confident"
         return base
+    if budget is not None and not budget.allow():
+        base["ai"]["status"] = "ai_budget_used"
+        return base
     op, status = ai_opinion(text, key)
     if not op:
         base["ai"]["status"] = status
+        if budget is not None and status not in ("ok", "cached"):
+            budget.stopped = budget.stopped or f"ai_failed:{status}"   # a failing key will keep failing
         return base
     if op["category"] == "NONE" and op["confidence"] >= MIN_AI_VETO and base["categories"]:
         # The keyword match was weak (below LEXICON_CONFIDENT) and the model is sure the post is harmless:

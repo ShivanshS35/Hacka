@@ -34,7 +34,7 @@ import dataset_shape
 from sign import StationSigner
 
 log = logging.getLogger("prahari")
-from gemini_classifier import hybrid_classify, self_test as gemini_self_test
+from gemini_classifier import AiBudget, hybrid_classify, self_test as gemini_self_test
 from extractor import extract_entities, generate_sha256
 from graph_engine import DynamicEntityGraph
 from gemini_key import key_from_header, check_key
@@ -842,6 +842,7 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
     if len(rows) > MAX_IMPORT_RECORDS:
         raise HTTPException(status_code=413, detail=f"Import exceeds the {MAX_IMPORT_RECORDS} record limit")
     image_only = 0
+    ai_budget = AiBudget()   # a bulk import asks the AI about at most a few unsure rows, never one call per row
 
     for item in rows:
         if not isinstance(item, dict):
@@ -870,7 +871,7 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
             "sourceMessageId": str(normalized["id"]) if normalized.get("id") not in (None, "") else None,
         }
         source_ts = _first_str(normalized, ("timestamp", "date", "posted_at", "posted_at_ist", "created_at", "time"))
-        rec = process_and_store_post(channel=str(channel), raw_text=text.strip(), district_hint=district_hint if district_hint != "unknown" else "", views=str(normalized.get("views") or normalized.get("likes") or "0"), source_type="UPLOADED_DATASET", source_timestamp=source_ts, source_reference=str(normalized.get("source") or file.filename or "uploaded file"), classification=await asyncio.to_thread(hybrid_classify, text.strip(), gkey), entities=await asyncio.to_thread(extract_entities, text.strip()), platform=str(row_platform), actor=analyst, log=False, meta=meta)
+        rec = process_and_store_post(channel=str(channel), raw_text=text.strip(), district_hint=district_hint if district_hint != "unknown" else "", views=str(normalized.get("views") or normalized.get("likes") or "0"), source_type="UPLOADED_DATASET", source_timestamp=source_ts, source_reference=str(normalized.get("source") or file.filename or "uploaded file"), classification=await asyncio.to_thread(hybrid_classify, text.strip(), gkey, ai_budget), entities=await asyncio.to_thread(extract_entities, text.strip()), platform=str(row_platform), actor=analyst, log=False, meta=meta)
         if rec.get("duplicate"):
             duplicates += 1
             continue
@@ -890,6 +891,7 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
         "ingested_count": len(new_records),
         "duplicates_skipped": duplicates,
         "image_only_skipped": image_only,
+        "ai": ai_budget.report() if gkey else None,
         "records": new_records
     }
 

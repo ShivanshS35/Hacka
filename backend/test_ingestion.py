@@ -518,3 +518,33 @@ def test_clean_ocr_text_drops_poster_borders():
     assert "9783104472" in cleaned
     from classifier import classify_text
     assert "FINANCIAL" in classify_text(cleaned)["categories"]
+
+
+# ------------------------------------------------------------------ bulk import never waits on one AI call per row
+def test_bulk_import_ai_budget_stops_after_a_failing_key(monkeypatch):
+    import gemini_classifier, io, json as _json, time as _t
+    from fastapi.testclient import TestClient
+    import main as _main
+    calls = []
+
+    def slow_failing(text, key, use_cache=True):
+        calls.append(text)
+        return None, "http_400"
+    monkeypatch.setattr(gemini_classifier, "ai_opinion", slow_failing)
+    monkeypatch.setattr(gemini_classifier, "ENABLED", True)
+    u = _t.time_ns()
+    rows = [{"text": f"plain unrelated message number {i} {u}", "channel": "@budget_chan"} for i in range(40)]
+    c = TestClient(_main.app, headers={"Authorization": "Bearer " + os.environ["PRAHARI_API_TOKEN"], "X-Gemini-Key": "AIzaTestKeyForBudget1234567890"})
+    r = c.post("/api/ingest/file", files={"file": ("rows.json", io.BytesIO(_json.dumps(rows).encode()), "application/json")})
+    assert r.status_code == 200, r.text
+    assert len(calls) == 1                                    # the first failure stops further AI calls
+    assert r.json()["ai"]["checked"] == 1 and r.json()["ai"]["skipped"] == 39
+    assert r.json()["ai"]["stoppedBecause"] == "ai_failed:http_400"
+    assert r.json()["ingested_count"] == 40
+
+
+def test_ai_budget_caps_calls():
+    from gemini_classifier import AiBudget
+    b = AiBudget(max_calls=3, seconds=60)
+    assert [b.allow() for _ in range(5)] == [True, True, True, False, False]
+    assert b.report() == {"checked": 3, "skipped": 2, "stoppedBecause": "call_limit"}
