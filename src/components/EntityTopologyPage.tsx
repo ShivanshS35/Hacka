@@ -31,6 +31,17 @@ import { FingerprintLegend, FingerprintRadar } from './EntityRadar';
 import { computeFingerprint, useFingerprint, type EntityFingerprint } from '../utils/entityFingerprint';
 import { categoryColour } from '../utils/categoryColours';
 
+// Global graph: rings of nodes around the most-connected entity. Ring 1 holds the "seeds" (drawn as figurines);
+// ring k+1 holds what links to ring k, so a node's ring is its hop distance from the seeds. Outer rings are
+// drawn as light dots so a few hundred nodes stay smooth.
+const GLOBAL_SEEDS = 10;
+const GLOBAL_RING_CAPS = [GLOBAL_SEEDS, 30, 44, 56, 64];   // rings 1..5
+const GLOBAL_R1 = 210;
+const GLOBAL_RING_GAP = 140;
+const CX = 700;
+const CY = 450;
+const ringRadius = (level: number) => (level <= 0 ? 0 : GLOBAL_R1 + (level - 1) * GLOBAL_RING_GAP);
+
 // Most figurines drawn at once in the graph (identifiers on the inner ring, posts on the outer ring).
 const MAX_DRAWN_IDENTIFIERS = 28;
 const MAX_DRAWN_POSTS = 32;
@@ -86,6 +97,10 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
   // Selected node for the right-hand Inspector Drawer
   const [selectedNode, setSelectedNode] = useState<EntityNode | null>(null);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  // Global graph: node whose branch stays lit after a click (null = default view, ring 1 lit).
+  const [pinnedId, setPinnedId] = useState<string | null>(null);
+  // resetView is defined before the global layout exists, so it reaches the start-view helper through a ref
+  const applyGlobalStartViewRef = useRef<(() => boolean) | null>(null);
   const [hoveredEdgeId, setHoveredEdgeId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<NodeFilterType>('ALL');
@@ -182,6 +197,8 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
 
   const resetView = () => {
     sound.playClick();
+    setPinnedId(null);
+    if (applyGlobalStartViewRef.current?.()) return;
     setZoom(1);
     setPan({ x: 0, y: 0 });
   };
@@ -505,10 +522,159 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     return d;
   }, [currentGraphData.edges]);
 
+  // Neighbours of every node (whole graph), for the global ring layout.
+  const adjacency = useMemo(() => {
+    const a = new Map<string, string[]>();
+    for (const e of currentGraphData.edges) {
+      if (e.source === e.target) continue;
+      (a.get(e.source) ?? a.set(e.source, []).get(e.source)!).push(e.target);
+      (a.get(e.target) ?? a.set(e.target, []).get(e.target)!).push(e.source);
+    }
+    return a;
+  }, [currentGraphData.edges]);
+
+  // Global graph layout: centre, seeds on ring 1 (chosen by the search/type filter, most-connected first), then
+  // rings of linked nodes. Outer nodes sit near the angle of the nodes that link to them, so branches stay together.
+  const globalLayout = useMemo(() => {
+    if (viewScope !== 'GLOBAL') return null;
+    const nodeById = new Map(currentGraphData.nodes.map((n) => [n.id, n]));
+    const deg = (n: EntityNode) => degree.get(n.id) ?? 0;
+    const candidates = [...filteredNodes].sort(
+      (a, b) => Number(a.type === 'post') - Number(b.type === 'post') || deg(b) - deg(a),
+    );
+    if (!candidates.length) return { levels: [] as EntityNode[][], level: new Map<string, number>(), angle: new Map<string, number>(), parents: new Map<string, string[]>(), children: new Map<string, string[]>(), centerId: '', maxLevel: 0 };
+    const center = candidates.find((n) => n.isHero) ?? candidates[0];
+    const placed = new Set<string>([center.id]);
+    const levels: EntityNode[][] = [[center]];
+
+    let seeds = candidates.filter((n) => n.id !== center.id && n.type !== 'post').slice(0, GLOBAL_SEEDS);
+    if (seeds.length < 4) {
+      // few matches (e.g. a narrow search): fill ring 1 with the centre's strongest links
+      const extra = (adjacency.get(center.id) ?? [])
+        .map((id) => nodeById.get(id))
+        .filter((n): n is EntityNode => !!n && !seeds.some((s) => s.id === n.id))
+        .sort((a, b) => deg(b) - deg(a));
+      seeds = [...seeds, ...extra].slice(0, GLOBAL_SEEDS);
+    }
+    seeds.forEach((n) => placed.add(n.id));
+    if (seeds.length) levels.push(seeds);
+
+    for (const cap of GLOBAL_RING_CAPS.slice(1)) {
+      if (levels.length < 2) break;
+      // each node of the previous ring offers its unplaced neighbours (most-connected first); the ring's slots are
+      // shared round-robin so every seed gets its own branch instead of a few busy seeds taking all of them
+      const queues = levels[levels.length - 1].map((p) =>
+        (adjacency.get(p.id) ?? [])
+          .filter((id, i, arr) => !placed.has(id) && nodeById.has(id) && arr.indexOf(id) === i)
+          .sort((a, b) => (degree.get(b) ?? 0) - (degree.get(a) ?? 0)),
+      );
+      const ring: EntityNode[] = [];
+      const taken = new Set<string>();
+      for (let round = 0; ring.length < cap && queues.some((q) => round < q.length); round++) {
+        for (const q of queues) {
+          if (ring.length >= cap) break;
+          const id = q[round];
+          if (id && !taken.has(id)) {
+            taken.add(id);
+            ring.push(nodeById.get(id)!);
+          }
+        }
+      }
+      if (!ring.length) break;
+      ring.forEach((n) => placed.add(n.id));
+      levels.push(ring);
+    }
+
+    const level = new Map<string, number>();
+    levels.forEach((ring, k) => ring.forEach((n) => level.set(n.id, k)));
+    const angle = new Map<string, number>([[center.id, -Math.PI / 2]]);
+    const parents = new Map<string, string[]>();
+    const children = new Map<string, string[]>();
+    levels.forEach((ring, k) => {
+      if (k === 0) return;
+      ring.forEach((n) => {
+        const ps = k === 1 ? [center.id] : (adjacency.get(n.id) ?? []).filter((id) => level.get(id) === k - 1);
+        parents.set(n.id, ps);
+        ps.forEach((p) => (children.get(p) ?? children.set(p, []).get(p)!).push(n.id));
+      });
+      let order = ring;
+      let start = -Math.PI / 2;
+      if (k > 1) {
+        // circular mean of the parents' angles; nodes are then spread evenly in that order
+        const meanOf = (id: string) => {
+          const ps = parents.get(id) ?? [];
+          const sx = ps.reduce((acc, p) => acc + Math.cos(angle.get(p) ?? 0), 0);
+          const sy = ps.reduce((acc, p) => acc + Math.sin(angle.get(p) ?? 0), 0);
+          return Math.atan2(sy, sx);
+        };
+        const means = new Map(ring.map((n) => [n.id, meanOf(n.id)]));
+        order = [...ring].sort((a, b) => means.get(a.id)! - means.get(b.id)!);
+        start = means.get(order[0].id)!;
+      }
+      const step = (2 * Math.PI) / order.length;
+      order.forEach((n, i) => angle.set(n.id, start + i * step));
+    });
+    return { levels, level, angle, parents, children, centerId: center.id, maxLevel: levels.length - 1 };
+  }, [viewScope, currentGraphData.nodes, filteredNodes, adjacency, degree]);
+
+  // Global graph: the node whose branch is lit (hovered, else the pinned selection; the centre lights nothing extra).
+  const focusId = globalLayout ? hoveredNodeId ?? pinnedId : null;
+
+  // A new layout (other scope, search or filter) starts from the default view, with the centre in the inspector.
+  useEffect(() => {
+    setPinnedId(null);
+    const center = globalLayout ? globalLayout.levels[0]?.[0] : null;
+    if (center) setSelectedNode(center);
+  }, [globalLayout]);
+
+  // Clicking a node in the global graph pins its branch; clicking the centre (or the pinned node again) resets.
+  const togglePin = (id: string) =>
+    setPinnedId((cur) => (!globalLayout || id === globalLayout.centerId || cur === id ? null : id));
+
+  // Global graph: lit nodes. By default the centre and ring 1; with a focus, the centre, the focus's path back to
+  // the centre and everything it links to outward.
+  const litIds = useMemo(() => {
+    if (!globalLayout) return null;
+    const lit = new Set<string>([globalLayout.centerId]);
+    if (!focusId || !globalLayout.level.has(focusId)) {
+      (globalLayout.levels[1] ?? []).forEach((n) => lit.add(n.id));
+      return lit;
+    }
+    lit.add(focusId);
+    for (let up = [focusId]; up.length; ) {
+      up = up.flatMap((id) => globalLayout.parents.get(id) ?? []).filter((id) => !lit.has(id) && lit.add(id));
+    }
+    for (let down = [focusId]; down.length; ) {
+      down = down.flatMap((id) => globalLayout.children.get(id) ?? []).filter((id) => !lit.has(id) && lit.add(id));
+    }
+    return lit;
+  }, [globalLayout, focusId]);
+
+  // Global graph start view: zoomed onto rings 1-2 (the lit part), centred left of the 360 px inspector panel
+  // when the canvas is wide enough. Zoom out to see every ring.
+  const applyGlobalStartView = () => {
+    if (!globalLayout || globalLayout.maxLevel < 2) return false;
+    const half = ringRadius(globalLayout.maxLevel) + 90;
+    setZoom(Math.min(Math.max(half / (ringRadius(2) + 140), 1), 2.4));
+    const w = containerRef.current?.clientWidth ?? 0;
+    setPan({ x: w > 900 ? -188 : 0, y: 0 });
+    return true;
+  };
+  applyGlobalStartViewRef.current = applyGlobalStartView;
+  useEffect(() => {
+    if (viewScope === 'GLOBAL' && applyGlobalStartView()) {
+      // start view set
+    } else if (viewScope === 'CASE') {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+    }
+  }, [viewScope, globalLayout?.maxLevel]);
+
   // What is actually drawn: the hero, the selected node, then the most-connected identifiers and posts.
   // Drawing every node (1,800+ SVG figurines with filters) made the page unusable; search and the type
   // filters still look through all of them.
   const drawnNodes = useMemo(() => {
+    if (globalLayout) return globalLayout.levels.flat();
     if (filteredNodes.length <= MAX_DRAWN_IDENTIFIERS + MAX_DRAWN_POSTS) return filteredNodes;
     const byDegree = (a: EntityNode, b: EntityNode) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0);
     const pinned = filteredNodes.filter((n) => n.isHero || n.id === selectedNode?.id);
@@ -517,13 +683,25 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     const ids = rest.filter((n) => n.type !== 'post').sort(byDegree).slice(0, MAX_DRAWN_IDENTIFIERS);
     const posts = rest.filter((n) => n.type === 'post').sort(byDegree).slice(0, MAX_DRAWN_POSTS);
     return [...pinned, ...ids, ...posts];
-  }, [filteredNodes, degree, selectedNode?.id]);
+  }, [filteredNodes, degree, selectedNode?.id, globalLayout]);
 
-  // Edges between drawn nodes
+  // Edges between drawn nodes (global graph: only between neighbouring rings, which is what the layout shows)
   const visibleEdges = useMemo(() => {
+    if (globalLayout) {
+      const seen = new Set<string>();
+      return currentGraphData.edges.filter((e) => {
+        const a = globalLayout.level.get(e.source);
+        const b = globalLayout.level.get(e.target);
+        if (a === undefined || b === undefined || Math.abs(a - b) !== 1) return false;
+        const key = a < b ? `${e.source}|${e.target}` : `${e.target}|${e.source}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
     const nodeIds = new Set(drawnNodes.map((n) => n.id));
     return currentGraphData.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target));
-  }, [currentGraphData.edges, drawnNodes]);
+  }, [currentGraphData.edges, drawnNodes, globalLayout]);
 
   // ========================================================
   // STRICT CONCENTRIC RADIAL LAYOUT ENGINE
@@ -534,8 +712,25 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
   const nodePositionMap = useMemo(() => {
     const map: Record<
       string,
-      { x: number; y: number; districtNexus: string; ring: 'center' | 'inner' | 'outer' }
+      { x: number; y: number; districtNexus: string; ring: 'center' | 'inner' | 'outer'; level?: number; angle?: number }
     > = {};
+
+    if (globalLayout) {
+      globalLayout.levels.forEach((ring, k) =>
+        ring.forEach((n) => {
+          const a = globalLayout.angle.get(n.id) ?? 0;
+          map[n.id] = {
+            x: Math.round(CX + Math.cos(a) * ringRadius(k)),
+            y: Math.round(CY + Math.sin(a) * ringRadius(k)),
+            districtNexus: activeCase ? activeCase.districtId : 'jaipur',
+            ring: k === 0 ? 'center' : k === 1 ? 'inner' : 'outer',
+            level: k,
+            angle: a,
+          };
+        }),
+      );
+      return map;
+    }
 
     // Center focal node
     const hero =
@@ -586,7 +781,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     });
 
     return map;
-  }, [drawnNodes, activeCase, activeCaseGraph]);
+  }, [drawnNodes, activeCase, activeCaseGraph, globalLayout]);
 
   // Color generator for connections based on category & hero links
   const getEdgeColors = (edge: EntityEdge) => {
@@ -773,7 +968,14 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
 
         {/* 3D GRAPH SVG CANVAS */}
         <svg
-          viewBox="0 0 1400 900"
+          viewBox={
+            globalLayout && globalLayout.maxLevel > 1
+              ? (() => {
+                  const half = ringRadius(globalLayout.maxLevel) + 90;
+                  return `${CX - half} ${CY - half} ${half * 2} ${half * 2}`;
+                })()
+              : '0 0 1400 900'
+          }
           className="w-full h-full pointer-events-none"
           style={{
             transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
@@ -799,7 +1001,38 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
             </radialGradient>
           </defs>
 
+          {/* GLOBAL GRAPH RING GUIDES: ring 1 bright, outer rings faint; a small number marks each ring */}
+          {globalLayout && (
+            <g transform={`translate(${CX}, ${CY})`} className="pointer-events-none">
+              <circle r="90" fill="url(#topo_hero_pedestal)" />
+              {globalLayout.levels.slice(1).map((ring, i) => {
+                const k = i + 1;
+                const r = ringRadius(k);
+                const first = k === 1;
+                return (
+                  <g key={k}>
+                    <circle
+                      r={r}
+                      fill="none"
+                      stroke={first ? '#00E5FF' : '#64748B'}
+                      strokeWidth={first ? 1.4 : 1}
+                      strokeDasharray={first ? '5 7' : '3 9'}
+                      strokeOpacity={first ? 0.5 : 0.3}
+                    />
+                    <g transform={`translate(0, ${-r})`}>
+                      <rect x="-30" y="-9" width="60" height="18" rx="9" fill="#070A10" stroke={first ? '#00E5FF' : '#334155'} strokeOpacity={first ? 0.6 : 0.8} />
+                      <text y="3.5" textAnchor="middle" className={`font-mono text-[9px] tracking-wider ${first ? 'fill-cyan-300' : 'fill-slate-500'}`}>
+                        {first ? `SEEDS ${ring.length}` : `RING ${k} · ${ring.length}`}
+                      </text>
+                    </g>
+                  </g>
+                );
+              })}
+            </g>
+          )}
+
           {/* CONCENTRIC ALIGNMENT RINGS (Inner Ring r=175px, Outer Ring r=330px) */}
+          {!globalLayout && (
           <g transform="translate(700, 450)" className="pointer-events-none">
             {/* Central Core Aura */}
             <circle
@@ -827,6 +1060,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
               strokeOpacity="0.16"
             />
           </g>
+          )}
 
           {/* ANIMATED RUNNING CONNECTION LINES (Green & Blue Data Streams) */}
           <g className="edges-layer">
@@ -834,6 +1068,25 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
               const srcPos = nodePositionMap[edge.source];
               const tgtPos = nodePositionMap[edge.target];
               if (!srcPos || !tgtPos) return null;
+
+              if (globalLayout && litIds) {
+                // global graph: a faint line unless both ends are lit; only lit lines animate
+                const lit = litIds.has(edge.source) && litIds.has(edge.target);
+                const colors = getEdgeColors(edge);
+                const ys = srcPos.level === 0 || srcPos.level === 1 ? srcPos.y - 8 : srcPos.y;
+                const yt = tgtPos.level === 0 || tgtPos.level === 1 ? tgtPos.y - 8 : tgtPos.y;
+                const d = `M ${srcPos.x} ${ys} L ${tgtPos.x} ${yt}`;
+                const deep = Math.max(srcPos.level ?? 0, tgtPos.level ?? 0) > 2;
+                if (!lit) {
+                  return <path key={edge.id} d={d} fill="none" stroke="#64748B" strokeWidth={0.8} strokeOpacity={deep ? 0.06 : 0.1} className="pointer-events-none" />;
+                }
+                return (
+                  <g key={edge.id} className="pointer-events-none">
+                    <path d={d} fill="none" stroke={colors.base} strokeWidth={2} strokeOpacity={0.8} />
+                    <path d={d} fill="none" stroke={colors.stream} strokeWidth={1.4} strokeDasharray="8 14" strokeOpacity={0.9} className="animate-stream-flow" style={{ animationDuration: '1.2s' }} />
+                  </g>
+                );
+              }
 
               // Generate gentle curved Bezier line
               const midX = (srcPos.x + tgtPos.x) / 2;
@@ -937,6 +1190,61 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
               const isSelected = selectedNode?.id === node.id;
               const isHovered = hoveredNodeId === node.id;
               const isHero = Boolean(node.isHero || pos.ring === 'center');
+              const isLit = !litIds || litIds.has(node.id);
+
+              if (globalLayout && (pos.level ?? 0) >= 2) {
+                // light dot with a label along the spoke (outward), shown only when lit or hovered
+                const dotColor =
+                  node.type === 'post'
+                    ? categoryColour(node.category)
+                    : node.type === 'crypto'
+                    ? '#F43F5E'
+                    : node.type === 'phone'
+                    ? '#F59E0B'
+                    : node.type === 'telegram'
+                    ? '#C084FC'
+                    : '#22D3EE';
+                const a = pos.angle ?? 0;
+                const deg = (a * 180) / Math.PI;
+                const flip = Math.cos(a) < 0;
+                const label = node.label.length > 22 ? node.label.slice(0, 21) + '…' : node.label;
+                const showLabel = isLit || isHovered || isSelected;
+                return (
+                  <g
+                    key={node.id}
+                    className="node-element cursor-pointer pointer-events-auto"
+                    transform={`translate(${pos.x}, ${pos.y})`}
+                    opacity={isLit || isHovered ? 1 : 0.38}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      sound.playClick();
+                      setSelectedNode(node);
+                      togglePin(node.id);
+                    }}
+                    onMouseEnter={() => setHoveredNodeId(node.id)}
+                    onMouseLeave={() => setHoveredNodeId(null)}
+                  >
+                    <title>{`${node.type.toUpperCase()} · ${node.label}`}</title>
+                    {/* bigger invisible target so small dots are easy to hover */}
+                    <circle r="11" fill="transparent" />
+                    {(isSelected || isHovered) && <circle r="11" fill="none" stroke="#00E5FF" strokeWidth="1.4" />}
+                    <circle r={isLit ? 6.5 : 5} fill={dotColor} fillOpacity={isLit ? 0.95 : 0.7} stroke="#070A10" strokeWidth="1.5" />
+                    {showLabel && (
+                      <text
+                        transform={`rotate(${flip ? deg + 180 : deg})`}
+                        x={flip ? -13 : 13}
+                        y="3"
+                        textAnchor={flip ? 'end' : 'start'}
+                        className={`pointer-events-none font-mono text-[10px] ${isSelected || isHovered ? 'fill-cyan-200 font-semibold' : 'fill-slate-200'}`}
+                        style={{ paintOrder: 'stroke', stroke: '#070A10', strokeWidth: 3 }}
+                      >
+                        {label}
+                      </text>
+                    )}
+                  </g>
+                );
+              }
 
               // Pedestal neon color
               const pedestalColor = isHero
@@ -955,15 +1263,19 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
               const nodeScale = isHero ? (isSelected ? 1.85 : 1.7) : isSelected ? 1.45 : 1.3;
 
               // Display label (clean and truncated to prevent horizontal collisions)
+              const maxChars = globalLayout ? 13 : 17;
               const displayLabel =
-                node.label.length > 17 ? node.label.slice(0, 16) + '…' : node.label;
-              const pillWidth = Math.min(Math.max(displayLabel.length * 6.5 + 24, 76), 125);
+                node.label.length > maxChars ? node.label.slice(0, maxChars - 1) + '…' : node.label;
+              const pillWidth = globalLayout
+                ? Math.min(Math.max(displayLabel.length * 5.8 + 22, 64), 98)
+                : Math.min(Math.max(displayLabel.length * 6.5 + 24, 76), 125);
 
               return (
                 <g
                   key={node.id}
-                  className="node-element cursor-pointer pointer-events-auto transition-transform duration-200"
+                  className="node-element cursor-pointer pointer-events-auto transition-[transform,opacity] duration-200"
                   transform={`translate(${pos.x}, ${pos.y}) scale(${nodeScale})`}
+                  opacity={isLit || isHovered ? 1 : 0.35}
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -971,6 +1283,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
                     e.stopPropagation();
                     sound.playClick();
                     setSelectedNode(node);
+                    togglePin(node.id);
                   }}
                   onMouseEnter={() => setHoveredNodeId(node.id)}
                   onMouseLeave={() => setHoveredNodeId(null)}
@@ -995,7 +1308,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
                   })()}
 
                   {/* SINGLE CLEAN PILL BADGE BELOW AVATAR (translateY +36px, Zero Overlap) */}
-                  <g transform="translate(0, 36)" className="pointer-events-none select-none">
+                  <g transform="translate(0, 36)" className="select-none">
                     {/* Dark Translucent Glass Pill */}
                     <rect
                       x={-pillWidth / 2}
@@ -1125,11 +1438,18 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
         <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-slate-400 self-start">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span>
-            {drawnNodes.length < filteredNodes.length
+            {globalLayout
+              ? `${drawnNodes.length} of ${currentGraphData.nodes.length} entities · ${globalLayout.maxLevel} rings`
+              : drawnNodes.length < filteredNodes.length
               ? `${drawnNodes.length} most-connected of ${filteredNodes.length} shown · search to find others`
               : `${filteredNodes.length} of ${currentGraphData.nodes.length} Entities in View`}
           </span>
         </div>
+        {globalLayout && globalLayout.maxLevel > 0 && (
+          <div className="pointer-events-auto self-start rounded-full border border-cyan-500/20 bg-[#0C101A]/85 px-3 py-1 font-mono text-[10px] text-slate-400 backdrop-blur">
+            Hover a <span className="text-cyan-300">ring 1 seed</span> to light its links · click to pin · centre resets
+          </div>
+        )}
       </div>
 
       {/* ======================================================== */}
