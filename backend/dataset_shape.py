@@ -71,3 +71,31 @@ def describe(rows: List[Dict[str, Any]], columns: List[str], filename: str) -> D
             "channels": ch["channels"], "privateLinks": ch["privateLinks"], "message": message,
             # a column may be chosen as the text only for a plain table, never for a list of reports
             "textColumnChoosable": kind != "reference_list"}
+
+
+# Reads a plain list of channels (a .txt of t.me links / @names, one per line). None when it holds no channels.
+def describe_channel_text(raw: str, filename: str) -> Optional[Dict[str, Any]]:
+    try:
+        parsed = watchlist.parse_channel_list(raw)
+    except ValueError:
+        return None
+    if not parsed["channels"]:
+        return None
+    private = sum(1 for s in parsed["skipped"] if "private" in s["reason"] or "numeric" in s["reason"])
+    other = len(parsed["skipped"]) - private
+    n = len(parsed["channels"])
+    message = (f"{filename} is a list of channels, not a set of posts. {n} public channel{'s' if n != 1 else ''} "
+               f"found that can be tracked and read.")
+    if private:
+        message += f" {private} private link{'s' if private != 1 else ''} skipped (reading would mean joining)."
+    if other:
+        message += f" {other} line{'s' if other != 1 else ''} not recognised."
+    return {"code": "NOT_POSTS", "looksLike": "channel_list", "filename": filename, "columns": [],
+            "rows": n + len(parsed["skipped"]), "channels": [f"@{h}" for h in parsed["channels"]],
+            "privateLinks": private, "message": message, "textColumnChoosable": False}
+
+
+# True when a "header" is really data: a t.me link or @handle (a headerless list of channels).
+def header_is_channel(fieldnames: List[str]) -> bool:
+    return len([f for f in fieldnames if f]) == 1 and bool(watchlist._TME.search(fieldnames[0]) or _AT_HANDLE.search(fieldnames[0]))
+

@@ -492,7 +492,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none font-sans">
-      <div className="bg-[#0C101A] border border-white/[0.1] rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl flex flex-col">
+      <div className="bg-[#0C101A] border border-white/[0.1] rounded-2xl w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-hidden shadow-2xl flex flex-col">
         {/* Modal Header */}
         <div className="p-4 bg-white/[0.02] border-b border-white/[0.07] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -551,7 +551,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 space-y-4 text-xs">
+        {/* body scrolls inside the dialog so long results never push it off-screen */}
+        <div className="p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {successCount !== null ? (
             <div className="py-8 text-center space-y-3">
               <CheckCircle2 className="w-12 h-12 text-emerald-400 mx-auto animate-bounce" />

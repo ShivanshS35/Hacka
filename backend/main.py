@@ -816,6 +816,12 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
             cols = list(dict.fromkeys(str(k) for r in dict_rows[:200] for k in r))
             raise HTTPException(status_code=422, detail=dataset_shape.describe(dict_rows, cols, file.filename or "file"))
     else:
+        # A .txt of links, or a one-column "CSV" whose header is itself a link, is a channel list.
+        first_line = raw_str.lstrip().split("\n", 1)[0].strip()
+        if filename.endswith(".txt") or dataset_shape.header_is_channel([first_line]):
+            channel_list = dataset_shape.describe_channel_text(raw_str, file.filename or "file")
+            if channel_list:
+                raise HTTPException(status_code=422, detail=channel_list)
         try:
             dialect = csv.Sniffer().sniff(raw_str[:8192], delimiters=",\t;")
         except csv.Error:

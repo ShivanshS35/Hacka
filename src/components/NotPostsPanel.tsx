@@ -116,7 +116,7 @@ const NotPostsCard: React.FC<{
           </button>
         </div>
       )}
-      {!detail.textColumnChoosable && (
+      {detail.looksLike === 'reference_list' && (
         <p className="text-[10px] text-slate-500">Its rows describe reports about channels, so they are not imported as posts (that would create evidence nobody posted).</p>
       )}
 

@@ -74,3 +74,12 @@ def test_officer_can_choose_the_text_column_of_a_plain_table():
 def test_json_without_text_is_described():
     r = service.post("/api/ingest/file", files={"file": ("list.json", io.BytesIO(b'[{"handle": "@gamma_json_chan", "note": "x"}]'), "application/json")})
     assert r.status_code == 422 and r.json()["detail"]["channels"] == ["@gamma_json_chan"]
+
+
+def test_txt_link_list_keeps_the_first_link_and_counts_private_ones():
+    body = "https://t.me/first_txt_chan\nhttps://t.me/second_txt_chan\nhttps://t.me/+PrivateInviteAbc\nt.me/c/1234567890/5\n@third_txt_chan\n"
+    for name in ("links.txt", "links.csv"):   # a headerless one-column "CSV" is the same list
+        d = _upload(name, body).json()["detail"]
+        assert d["looksLike"] == "channel_list", name
+        assert d["channels"] == ["@first_txt_chan", "@second_txt_chan", "@third_txt_chan"], name
+        assert d["privateLinks"] == 2 and "columns:" not in d["message"], name
