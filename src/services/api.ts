@@ -197,6 +197,28 @@ export type ScanProgressEvent =
 
 const scanProgressListeners = new Set<(event: ScanProgressEvent) => void>();
 
+/** Server's description of an uploaded file that holds no posts (a channel list, a list of reports, a plain table). */
+export interface NotPostsDetail {
+  code: 'NOT_POSTS';
+  looksLike: 'reference_list' | 'channel_list' | 'table';
+  filename: string;
+  columns: string[];
+  rows: number;
+  channels: string[];
+  privateLinks: number;
+  message: string;
+  /** False for lists of reports: their rows must never be imported as posts. */
+  textColumnChoosable: boolean;
+}
+
+/** Thrown by ingestFile when the file is not a set of posts; carries the file so it can be re-imported or used. */
+export class NotPostsError extends Error {
+  constructor(public file: File, public detail: NotPostsDetail) {
+    super(detail.message);
+    this.name = 'NotPostsError';
+  }
+}
+
 export const prahariApi = {
   /**
    * Check if the real Python backend is running
@@ -337,12 +359,15 @@ export const prahariApi = {
    */
   async ingestFile(
     file: File,
-    platform?: Platform
+    platform?: Platform,
+    /** Column holding the message text, when the officer picks one for a table PRAHARI could not read by itself. */
+    textColumn?: string,
   ): Promise<{ filename: string; ingested_count: number; duplicates_skipped?: number; image_only_skipped?: number; records: InterceptPost[] }> {
     const formData = new FormData();
     formData.append('file', file);
     if (platform && platform !== 'UNKNOWN') formData.append('platform', platform);
     formData.append('analyst', getAnalystName());
+    if (textColumn) formData.append('text_column', textColumn);
     const res = await apiFetch(`${API_BASE_URL}/ingest/file`, {
       method: 'POST',
       headers: geminiHeaders(),
@@ -352,8 +377,12 @@ export const prahariApi = {
       let message = `File ingestion failed (${res.status})`;
       try {
         const error = await res.json();
+        if (error.detail && typeof error.detail === 'object' && error.detail.code === 'NOT_POSTS') {
+          throw new NotPostsError(file, error.detail as NotPostsDetail);
+        }
         if (error.detail) message = String(error.detail);
-      } catch {
+      } catch (err) {
+        if (err instanceof NotPostsError) throw err;
         // Keep the HTTP status message when the response has no JSON body.
       }
       throw new Error(message);

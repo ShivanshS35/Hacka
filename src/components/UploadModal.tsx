@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { InterceptPost, Platform } from '../types';
 import { PLATFORMS } from './MetaBadges';
-import { prahariApi } from '../services/api';
+import { prahariApi, NotPostsError, type NotPostsDetail } from '../services/api';
+import { NotPostsPanel } from './NotPostsPanel';
 import { BatchChannelScanner } from './BatchChannelScanner';
 import { sound } from '../utils/audio';
 import { classifyText, generateSHA256 } from '../utils/detectionEngine';
@@ -209,6 +210,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageText, setImageText] = useState('');
   const [ocrPct, setOcrPct] = useState<number | null>(null);
+  // Uploaded files that held no posts (channel lists, report lists, tables without a text column).
+  const [notPosts, setNotPosts] = useState<{ file: File; detail: NotPostsDetail }[]>([]);
 
   if (!isOpen) return null;
 
@@ -360,8 +363,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     }
     setIsProcessing(true);
     sound.playClick();
+    setNotPosts([]);
     let added = 0, skipped = 0, imageOnly = 0;
     const failed: string[] = [];
+    const described: { file: File; detail: NotPostsDetail }[] = [];
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const label = (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
@@ -375,9 +380,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           onIngestPosts(res.records);
         }
       } catch (err) {
-        failed.push(`${label} (${err instanceof Error ? err.message : 'failed'})`);
+        if (err instanceof NotPostsError) described.push({ file: err.file, detail: err.detail });
+        else failed.push(`${label} (${err instanceof Error ? err.message : 'failed'})`);
       }
     }
+    setNotPosts(described);
     // Picture-only posts (no caption): read each unique picture once in the browser, then store every post.
     let pictures = 0;
     if (imageOnly && ocrPictures) {
@@ -416,13 +423,18 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       skipped ? `${skipped} already stored and skipped` : '',
       pictures ? `${pictures} picture-only posts read with OCR` : '',
       imageOnly ? `${imageOnly} picture-only posts need the Screenshot / Image tab` : '',
+      described.length ? `${described.length} file${described.length > 1 ? 's' : ''} held no posts (see below)` : '',
       failed.length ? `${failed.length} file${failed.length > 1 ? 's' : ''} not imported: ${failed.slice(0, 3).join('; ')}${failed.length > 3 ? '...' : ''}` : '',
     ].filter(Boolean).join('. ');
-    if (added > 0) {
+    if (added > 0 && !described.length) {
       sound.playSuccessChime();
       finish(added, `${files.length} file${files.length > 1 ? 's' : ''}. ${notes}`.trim());
     } else {
-      setStatusMessage(notes || 'Nothing new was imported.');
+      if (added > 0) {
+        sound.playSuccessChime();
+        setSuccessCount(null);
+      }
+      setStatusMessage(`${added ? `${added} posts imported. ` : ''}${notes}` || 'Nothing new was imported.');
     }
   };
 
@@ -755,6 +767,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                   <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
                   <span>{statusMessage}</span>
                 </div>
+              )}
+              {activeMode === 'FILE' && notPosts.length > 0 && (
+                <NotPostsPanel items={notPosts} platform={platform} onIngestPosts={onIngestPosts} />
               )}
             </>
           )}

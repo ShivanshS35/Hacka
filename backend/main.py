@@ -30,6 +30,7 @@ import dispatch
 import evidence
 import images
 import factual_summary
+import dataset_shape
 from sign import StationSigner
 
 log = logging.getLogger("prahari")
@@ -768,7 +769,8 @@ def _flatten_text(value: Any) -> Optional[str]:
     return None
 
 @protected.post("/api/ingest/file")
-async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form(""), analyst: str = Form("analyst"), x_gemini_key: Optional[str] = Header(default=None),
+async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form(""), analyst: str = Form("analyst"),
+                              text_column: str = Form(""), x_gemini_key: Optional[str] = Header(default=None),
                               officer: OfficerProfile = Depends(get_current_officer)):
     gkey = key_from_header(x_gemini_key)
     platform = _str(platform)
@@ -804,6 +806,15 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
         if not isinstance(data, list):
             raise HTTPException(status_code=400, detail="JSON must be an object or array of records")
         rows = data
+        has_text = any(isinstance(r, dict) and any(isinstance(r.get(k), (str, list)) and _flatten_text(r.get(k))
+                                                    for k in r if str(k).strip().lower() in dataset_shape.TEXT_ALIASES)
+                       for r in rows[:2000])
+        has_media = any(isinstance(r, dict) and any(str(k).lower() in ("photo", "image_file", "image", "file") for k in r) for r in rows[:2000])
+        dict_rows = [r for r in rows if isinstance(r, dict)]
+        text_col = _str(text_column).strip().lower() or None
+        if not has_text and not has_media and not text_col:
+            cols = list(dict.fromkeys(str(k) for r in dict_rows[:200] for k in r))
+            raise HTTPException(status_code=422, detail=dataset_shape.describe(dict_rows, cols, file.filename or "file"))
     else:
         try:
             dialect = csv.Sniffer().sniff(raw_str[:8192], delimiters=",\t;")
@@ -812,10 +823,15 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
         reader = csv.DictReader(io.StringIO(raw_str), dialect=dialect)
         if not reader.fieldnames:
             raise HTTPException(status_code=400, detail="CSV header row is required")
-        text_columns = {name.strip().lower() for name in reader.fieldnames if name}
-        if not text_columns.intersection({"text", "message", "rawtext", "raw_text"}):
-            raise HTTPException(status_code=400, detail="CSV header must include a text, message, rawText, or raw_text column")
         rows = list(reader)
+        text_col = dataset_shape.find_text_column(reader.fieldnames, _str(text_column) or None)
+        if text_col is None:
+            raise HTTPException(status_code=422, detail=dataset_shape.describe(rows, list(reader.fieldnames), file.filename or "file"))
+        if _str(text_column):
+            # an officer-chosen text column is allowed only for a plain table, never for a list of reports
+            shape = dataset_shape.describe(rows, list(reader.fieldnames), file.filename or "file")
+            if not shape["textColumnChoosable"]:
+                raise HTTPException(status_code=422, detail={**shape, "message": shape["message"] + " Its rows describe reports, so they cannot be imported as posts."})
 
     if len(rows) > MAX_IMPORT_RECORDS:
         raise HTTPException(status_code=413, detail=f"Import exceeds the {MAX_IMPORT_RECORDS} record limit")
@@ -827,7 +843,8 @@ async def ingest_dataset_file(file: UploadFile = File(...), platform: str = Form
         normalized = {str(k).strip().lower(): v for k, v in item.items() if k is not None}
         if normalized.get("type") == "service":      # Telegram "channel created" etc.
             continue
-        text = next((t for t in (_flatten_text(normalized.get(k)) for k in ("text", "message", "rawtext", "raw_text", "caption")) if t and t.strip()), None)
+        keys = ((text_col,) if text_col else ()) + dataset_shape.TEXT_ALIASES
+        text = next((t for t in (_flatten_text(normalized.get(k)) for k in keys) if t and t.strip()), None)
         image_ref = _first_str(normalized, ("photo", "image_file", "image", "file"))
         if not text:
             if image_ref:

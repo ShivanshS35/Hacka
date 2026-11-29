@@ -63,8 +63,9 @@ class IngestionTests(unittest.TestCase):
         upload = UploadFile(filename="bad.csv", file=__import__("io").BytesIO(b'just one plain line\n'))
         with self.assertRaises(HTTPException) as exc:
             asyncio.run(ingest_dataset_file(upload))
-        self.assertEqual(exc.exception.status_code, 400)
-        self.assertIn("header", exc.exception.detail)
+        # no text column: the file is described (422, NOT_POSTS) instead of imported
+        self.assertEqual(exc.exception.status_code, 422)
+        self.assertEqual(exc.exception.detail["code"], "NOT_POSTS")
 
     def test_empty_valid_csv_returns_unprocessable(self):
         upload = UploadFile(filename="empty.csv", file=__import__("io").BytesIO(b'text,channel\n,\n'))
