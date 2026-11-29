@@ -45,7 +45,11 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
   onClearNoDistrict,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [minConfidence, setMinConfidence] = useState(0.7);   // 70% = the backend's flag threshold, so every flagged post shows by default
+  const [minConfidence, setMinConfidence] = useState(0.7);
+  // "newest" keeps arrival order; "score" puts the highest confidence first
+  const [sortBy, setSortBy] = useState<'newest' | 'score'>('newest');
+  // identical ad text (same SHA-256) is shown once with a copy count
+  const [groupCopies, setGroupCopies] = useState(true);   // 70% = the backend's flag threshold, so every flagged post shows by default
 
   const categories: (CrimeCategory | 'ALL')[] = [
     'ALL',
@@ -82,6 +86,29 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
     }
     return true;
   });
+
+  // One card per distinct ad text (newest copy shown), with how many copies and channels it has.
+  const shownPosts = (() => {
+    let rows: { post: InterceptPost; copies: number; channels: number }[];
+    if (groupCopies) {
+      const groups = new Map<string, { post: InterceptPost; copies: number; channelSet: Set<string> }>();
+      for (const post of filteredPosts) {
+        const key = post.sha256 || post.rawText;
+        const g = groups.get(key);
+        if (g) {
+          g.copies += 1;
+          g.channelSet.add(post.channel);
+        } else {
+          groups.set(key, { post, copies: 1, channelSet: new Set([post.channel]) });
+        }
+      }
+      rows = [...groups.values()].map((g) => ({ post: g.post, copies: g.copies, channels: g.channelSet.size }));
+    } else {
+      rows = filteredPosts.map((post) => ({ post, copies: 1, channels: 1 }));
+    }
+    if (sortBy === 'score') rows = [...rows].sort((a, b) => b.post.confidence - a.post.confidence);
+    return rows;
+  })();
 
   const getCategoryDot = (cat: CrimeCategory) => {
     switch (cat) {
@@ -146,7 +173,9 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
 
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-mono font-medium text-slate-400 bg-white/[0.04] border border-white/[0.06] px-2 py-0.5 rounded-full">
-              {filteredPosts.length} active
+              {groupCopies && shownPosts.length !== filteredPosts.length
+                ? `${shownPosts.length} ads · ${filteredPosts.length} posts`
+                : `${filteredPosts.length} active`}
             </span>
           </div>
         </div>
@@ -222,17 +251,41 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Sort order and copy grouping */}
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
+          <div className="flex items-center gap-1" role="group" aria-label="Sort feed">
+            <span className="uppercase tracking-wider text-slate-500 mr-1">Sort</span>
+            {(['newest', 'score'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setSortBy(k)}
+                aria-pressed={sortBy === k}
+                className={`px-2 py-0.5 rounded-md border transition-colors ${
+                  sortBy === k ? 'border-cyan-400/50 bg-cyan-400/10 text-cyan-200' : 'border-white/[0.08] text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {k === 'newest' ? 'Newest' : 'Highest %'}
+              </button>
+            ))}
+          </div>
+          <label className="flex items-center gap-1.5 text-slate-400 cursor-pointer" title="Show identical ad text once, with how many copies were posted">
+            <input type="checkbox" checked={groupCopies} onChange={(e) => setGroupCopies(e.target.checked)} className="accent-cyan-400" />
+            Group copies
+          </label>
+        </div>
       </div>
 
       {/* Intercepts List Container (Linear/Palantir clean cards) */}
       <div className="flex-1 overflow-y-auto overflow-x-hidden p-3 pb-[calc(var(--dock-clearance,0px)+12px)] space-y-2.5">
-        {filteredPosts.length === 0 ? (
+        {shownPosts.length === 0 ? (
           <div className="py-16 text-center text-slate-500">
             <AlertCircle className="w-6 h-6 mx-auto mb-2 opacity-40 text-slate-400" />
             <p className="text-xs font-sans">No signals matching current criteria.</p>
           </div>
         ) : (
-          filteredPosts.map((post) => {
+          shownPosts.map(({ post, copies, channels }) => {
             const isSelected = selectedPost?.id === post.id;
             return (
               <div
@@ -269,6 +322,14 @@ export const LiveInterceptFeed: React.FC<LiveInterceptFeedProps> = ({
                     })()}
                     <PlatformBadge platform={post.platform} />
                     <DirectionBadge direction={post.direction} />
+                    {copies > 1 && (
+                      <span
+                        className="rounded border border-violet-400/40 bg-violet-400/10 px-1.5 py-px text-[9px] font-mono text-violet-200 whitespace-nowrap"
+                        title="The same ad text was posted this many times; untick 'Group copies' to see each one"
+                      >
+                        ×{copies} copies · {channels} channel{channels === 1 ? '' : 's'}
+                      </span>
+                    )}
                     <StatusBadge status={post.analystStatus} />
                   </div>
 

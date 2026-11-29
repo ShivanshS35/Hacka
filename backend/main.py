@@ -687,9 +687,11 @@ def chain_head():
     return evidence.chain_head(DB_PATH)
 
 @protected.get("/api/feed")
-def get_intercept_feed(limit: int = 50, category: Optional[str] = None):
+def get_intercept_feed(limit: int = 50, category: Optional[str] = None, flagged: bool = False):
     limit = max(1, min(limit, 500))
     results = INTERCEPTS_STORE
+    if flagged:   # only posts the classifier flagged (the dashboard feed hides the rest anyway)
+        results = [p for p in results if p.get("categories")]
     if category and category != "ALL":
         results = [p for p in results if category in p["categories"]]
     statuses = casework.all_statuses(DB_PATH)

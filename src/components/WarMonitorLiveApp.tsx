@@ -114,7 +114,7 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
   const [highlightedDistricts, setHighlightedDistricts] = useState<string[]>([]);
   // Real (non-demo) posts take over the feed: the simulator is paused so its four fixed demo posts
   // do not bury them. The analyst can switch it back on with the "Simulation" button.
-  const MAX_FEED_POSTS = 300;
+  const MAX_FEED_POSTS = 500;
   const [isBackendLive, setIsBackendLive] = useState(false);
   const [unlocatedCount, setUnlocatedCount] = useState(0);
   // Feed shows only posts with no district (toggled by the map badge).
@@ -204,6 +204,11 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     const unsubscribe = prahariApi.subscribeToStream((newPost) => {
       if (seenStreamIds.current.has(newPost.id)) return;
       seenStreamIds.current.add(newPost.id);
+      // ordinary (unflagged) posts still count on the map but do not push flagged posts out of the feed
+      if (!newPost.categories?.length) {
+        registerPost(newPost);
+        return;
+      }
       sound.playRadarPing();
       setPosts((prev) => prev.some((post) => post.id === newPost.id)
         ? prev
