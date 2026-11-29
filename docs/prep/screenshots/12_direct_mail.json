@@ -1,0 +1,59 @@
+{
+ "image": "12_direct_mail.png",
+ "viewport": {
+  "w": 1440,
+  "h": 900
+ },
+ "callouts": [
+  {
+   "n": 1,
+   "label": "Recipient e-mail (required)",
+   "box": {
+    "x": 462,
+    "y": 274.5,
+    "w": 516,
+    "h": 31.33333396911621
+   }
+  },
+  {
+   "n": 2,
+   "label": "Subject (editable)",
+   "box": {
+    "x": 462,
+    "y": 336.8333435058594,
+    "w": 516,
+    "h": 29.83333396911621
+   }
+  },
+  {
+   "n": 3,
+   "label": "Message (editable)",
+   "box": {
+    "x": 462,
+    "y": 397.66668701171875,
+    "w": 516,
+    "h": 227.83334350585938
+   }
+  },
+  {
+   "n": 4,
+   "label": "Send evidence mail",
+   "box": {
+    "x": 462,
+    "y": 661,
+    "w": 516,
+    "h": 36.5
+   }
+  },
+  {
+   "n": 5,
+   "label": "Open in local mail app",
+   "box": {
+    "x": 462,
+    "y": 705.5,
+    "w": 148,
+    "h": 15
+   }
+  }
+ ]
+}
