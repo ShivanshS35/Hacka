@@ -33,7 +33,7 @@ import { collectReportContext } from '../utils/reportContext';
 import { DispatchToAuthority } from './DispatchToAuthority';
 import { INITIAL_INTERCEPTS } from '../data/mockData';
 import { FingerprintLegend, FingerprintRadar } from './EntityRadar';
-import { computeFingerprint } from '../utils/entityFingerprint';
+import { useFingerprint } from '../utils/entityFingerprint';
 import { categoryColour } from '../utils/categoryColours';
 
 interface ForensicDossierProps {
@@ -894,26 +894,9 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
               </button>
             </div>
             <div className={`grid gap-4 ${radarEntities.length > 1 ? 'sm:grid-cols-2' : ''}`}>
-              {radarEntities.map((value) => {
-                const fp = computeFingerprint(value, caseList);
-                const colour = categoryColour(fp.dominantCategory);
-                return (
-                  <div key={value} className="flex flex-col items-center gap-2">
-                    <div className="flex w-full items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} aria-hidden />
-                      <span className="truncate font-mono text-xs text-white" title={value}>{value}</span>
-                      <span className="ml-auto shrink-0 font-mono text-[9px] text-slate-500">{fp.dominantCategory ?? 'NO CATEGORY'}</span>
-                      <button onClick={() => toggleRadarEntity(value)} aria-label={`Remove ${value}`} className="shrink-0 rounded p-0.5 text-slate-500 hover:text-white">
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                    <FingerprintRadar fp={fp} colour={colour} size={240} showAxisLabels />
-                    <div className="w-full">
-                      <FingerprintLegend fp={fp} colour={colour} />
-                    </div>
-                  </div>
-                );
-              })}
+              {radarEntities.map((value) => (
+                <DossierFingerprint key={value} value={value} posts={caseList} onRemove={() => toggleRadarEntity(value)} />
+              ))}
             </div>
           </motion.aside>
         )}
@@ -984,3 +967,27 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
     </div>
   );
 };
+
+// One identifier in the dossier's fingerprint panel (server fingerprint over all stored posts when reachable).
+const DossierFingerprint: React.FC<{ value: string; posts: InterceptPost[]; onRemove: () => void }> = ({ value, posts, onRemove }) => {
+  const fp = useFingerprint(value, posts);
+  if (!fp) return null;
+  const colour = categoryColour(fp.dominantCategory);
+  return (
+    <div className="flex flex-col items-center gap-2">
+      <div className="flex w-full items-center gap-2">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: colour }} aria-hidden />
+        <span className="truncate font-mono text-xs text-white" title={value}>{value}</span>
+        <span className="ml-auto shrink-0 font-mono text-[9px] text-slate-500">{fp.dominantCategory ?? 'NO CATEGORY'}</span>
+        <button onClick={onRemove} aria-label={`Remove ${value}`} className="shrink-0 rounded p-0.5 text-slate-500 hover:text-white">
+          <X className="h-3 w-3" />
+        </button>
+      </div>
+      <FingerprintRadar fp={fp} colour={colour} size={240} showAxisLabels />
+      <div className="w-full">
+        <FingerprintLegend fp={fp} colour={colour} />
+      </div>
+    </div>
+  );
+};
+

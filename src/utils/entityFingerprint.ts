@@ -1,4 +1,6 @@
+import { useEffect, useMemo, useState } from 'react';
 import type { CrimeCategory, InterceptPost } from '../types';
+import { prahariApi } from '../services/api';
 
 /**
  * Six-axis fingerprint of one identifier (phone, UPI, handle, wallet, bank account), computed from the posts
@@ -153,3 +155,34 @@ export function computeFingerprint(entityValue: string, intercepts: InterceptPos
   perFeed.set(key, fp);
   return fp;
 }
+
+// Server fingerprints (all stored posts), cached for 30 s per identifier.
+const serverCache = new Map<string, { at: number; fp: EntityFingerprint }>();
+
+// Fingerprint for display: the browser's posts at once, replaced by the server's (all stored posts) when it answers.
+export function useFingerprint(entityValue: string | null | undefined, intercepts: InterceptPost[]): EntityFingerprint | null {
+  const local = useMemo(() => (entityValue ? computeFingerprint(entityValue, intercepts) : null), [entityValue, intercepts]);
+  const [server, setServer] = useState<EntityFingerprint | null>(null);
+  useEffect(() => {
+    setServer(null);
+    if (!entityValue) return;
+    const key = entityKey(entityValue);
+    const hit = serverCache.get(key);
+    if (hit && Date.now() - hit.at < 30_000) {
+      setServer(hit.fp);
+      return;
+    }
+    let live = true;
+    prahariApi.getEntityFingerprint(entityValue).then((fp) => {
+      if (!fp) return;
+      serverCache.set(key, { at: Date.now(), fp });
+      if (live) setServer(fp);
+    });
+    return () => {
+      live = false;
+    };
+  }, [entityValue]);
+  // the server searched every stored post, so it wins whenever it found at least as much
+  return server && server.raw.mentions >= (local?.raw.mentions ?? 0) ? server : local;
+}
+

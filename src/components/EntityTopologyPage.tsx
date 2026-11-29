@@ -28,8 +28,12 @@ import { sound } from '../utils/audio';
 import { prahariApi } from '../services/api';
 import { NodeAvatarCharacter } from './NodeAvatarCharacter';
 import { FingerprintLegend, FingerprintRadar } from './EntityRadar';
-import { computeFingerprint, type EntityFingerprint } from '../utils/entityFingerprint';
+import { computeFingerprint, useFingerprint, type EntityFingerprint } from '../utils/entityFingerprint';
 import { categoryColour } from '../utils/categoryColours';
+
+// Most figurines drawn at once in the graph (identifiers on the inner ring, posts on the outer ring).
+const MAX_DRAWN_IDENTIFIERS = 28;
+const MAX_DRAWN_POSTS = 32;
 
 // Node types that are identifiers and therefore have a fingerprint (not posts, districts or IFSC codes).
 const FINGERPRINT_TYPES = new Set<EntityNode['type']>(['upi', 'phone', 'telegram', 'crypto', 'bank_account']);
@@ -491,11 +495,35 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     });
   }, [currentGraphData.nodes, activeFilter, searchQuery]);
 
-  // Edges filtered
+  // Links per node, used to keep the most-connected entities when the graph is too big to draw whole.
+  const degree = useMemo(() => {
+    const d = new Map<string, number>();
+    for (const e of currentGraphData.edges) {
+      d.set(e.source, (d.get(e.source) ?? 0) + 1);
+      d.set(e.target, (d.get(e.target) ?? 0) + 1);
+    }
+    return d;
+  }, [currentGraphData.edges]);
+
+  // What is actually drawn: the hero, the selected node, then the most-connected identifiers and posts.
+  // Drawing every node (1,800+ SVG figurines with filters) made the page unusable; search and the type
+  // filters still look through all of them.
+  const drawnNodes = useMemo(() => {
+    if (filteredNodes.length <= MAX_DRAWN_IDENTIFIERS + MAX_DRAWN_POSTS) return filteredNodes;
+    const byDegree = (a: EntityNode, b: EntityNode) => (degree.get(b.id) ?? 0) - (degree.get(a.id) ?? 0);
+    const pinned = filteredNodes.filter((n) => n.isHero || n.id === selectedNode?.id);
+    const pinnedIds = new Set(pinned.map((n) => n.id));
+    const rest = filteredNodes.filter((n) => !pinnedIds.has(n.id));
+    const ids = rest.filter((n) => n.type !== 'post').sort(byDegree).slice(0, MAX_DRAWN_IDENTIFIERS);
+    const posts = rest.filter((n) => n.type === 'post').sort(byDegree).slice(0, MAX_DRAWN_POSTS);
+    return [...pinned, ...ids, ...posts];
+  }, [filteredNodes, degree, selectedNode?.id]);
+
+  // Edges between drawn nodes
   const visibleEdges = useMemo(() => {
-    const nodeIds = new Set(filteredNodes.map((n) => n.id));
+    const nodeIds = new Set(drawnNodes.map((n) => n.id));
     return currentGraphData.edges.filter((e) => nodeIds.has(e.source) && nodeIds.has(e.target));
-  }, [currentGraphData.edges, filteredNodes]);
+  }, [currentGraphData.edges, drawnNodes]);
 
   // ========================================================
   // STRICT CONCENTRIC RADIAL LAYOUT ENGINE
@@ -511,9 +539,9 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
 
     // Center focal node
     const hero =
-      filteredNodes.find((n) => n.isHero) ||
-      (activeCaseGraph.centerId ? filteredNodes.find((n) => n.id === activeCaseGraph.centerId) : null) ||
-      filteredNodes[0];
+      drawnNodes.find((n) => n.isHero) ||
+      (activeCaseGraph.centerId ? drawnNodes.find((n) => n.id === activeCaseGraph.centerId) : null) ||
+      drawnNodes[0];
 
     if (hero) {
       map[hero.id] = {
@@ -524,11 +552,11 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
       };
     }
 
-    const innerList = filteredNodes.filter((n) => n.id !== hero?.id && n.type !== 'post');
-    const outerList = filteredNodes.filter((n) => n.id !== hero?.id && n.type === 'post');
+    const innerList = drawnNodes.filter((n) => n.id !== hero?.id && n.type !== 'post');
+    const outerList = drawnNodes.filter((n) => n.id !== hero?.id && n.type === 'post');
 
-    // Inner ring (r = 175)
-    const R_INNER = 175;
+    // Inner ring: at least r = 175, wider when it holds more figurines (about 58 px apart)
+    const R_INNER = Math.max(175, Math.round((innerList.length * 58) / (2 * Math.PI)));
     const totalInner = Math.max(innerList.length, 1);
     const innerAngleStep = (2 * Math.PI) / totalInner;
 
@@ -542,8 +570,8 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
       };
     });
 
-    // Outer ring (r = 330)
-    const R_OUTER = 330;
+    // Outer ring: at least r = 330 and always clear of the inner ring
+    const R_OUTER = Math.max(330, R_INNER + 150, Math.round((outerList.length * 50) / (2 * Math.PI)));
     const totalOuter = Math.max(outerList.length, 1);
     const outerAngleStep = (2 * Math.PI) / totalOuter;
 
@@ -558,7 +586,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
     });
 
     return map;
-  }, [filteredNodes, activeCase, activeCaseGraph]);
+  }, [drawnNodes, activeCase, activeCaseGraph]);
 
   // Color generator for connections based on category & hero links
   const getEdgeColors = (edge: EntityEdge) => {
@@ -605,7 +633,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
   // Fingerprint of an identifier node over the current feed (cached per identifier and feed array).
   const fingerprintOf = (node: EntityNode | null | undefined): EntityFingerprint | null =>
     node && FINGERPRINT_TYPES.has(node.type) ? computeFingerprint(node.label, caseList) : null;
-  const selectedFingerprint = useMemo(() => fingerprintOf(selectedNode), [selectedNode, caseList]);
+  const selectedFingerprint = useFingerprint(selectedNode && FINGERPRINT_TYPES.has(selectedNode.type) ? selectedNode.label : null, caseList);
 
   // Case category dot color helper
   const getCategoryDot = (cat?: CrimeCategory | string) => {
@@ -678,7 +706,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
               }`}
             >
               <Network className="w-3 h-3 text-cyan-400" />
-              <span>GLOBAL DEMO GRAPH</span>
+              <span>GLOBAL GRAPH</span>
             </button>
           </div>
         </div>
@@ -902,7 +930,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
 
           {/* 3D FIGURINE NODES WITH SINGLE CLEAN BOTTOM PILL */}
           <g className="nodes-layer">
-            {filteredNodes.map((node) => {
+            {drawnNodes.map((node) => {
               const pos = nodePositionMap[node.id];
               if (!pos) return null;
 
@@ -1097,7 +1125,9 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
         <div className="pointer-events-auto inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-[10px] font-mono text-slate-400 self-start">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span>
-            {filteredNodes.length} of {currentGraphData.nodes.length} Entities in View
+            {drawnNodes.length < filteredNodes.length
+              ? `${drawnNodes.length} most-connected of ${filteredNodes.length} shown · search to find others`
+              : `${filteredNodes.length} of ${currentGraphData.nodes.length} Entities in View`}
           </span>
         </div>
       </div>
@@ -1171,7 +1201,7 @@ export const EntityTopologyPage: React.FC<EntityTopologyPageProps> = ({
 
               {selectedFingerprint && (
                 <div className="p-3 bg-white/[0.02] border border-white/[0.06] rounded-xl space-y-2">
-                  <div className="text-[11px] font-mono text-slate-400 uppercase">Fingerprint (current feed)</div>
+                  <div className="text-[11px] font-mono text-slate-400 uppercase">Fingerprint (all stored posts)</div>
                   <FingerprintLegend fp={selectedFingerprint} colour={categoryColour(selectedFingerprint.dominantCategory)} compact />
                 </div>
               )}

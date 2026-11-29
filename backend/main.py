@@ -31,6 +31,7 @@ import evidence
 import images
 import factual_summary
 import dataset_shape
+import fingerprint
 from sign import StationSigner
 
 log = logging.getLogger("prahari")
@@ -1009,6 +1010,14 @@ def dossier_summary(post_id: str):
     if post is None:
         raise HTTPException(status_code=404, detail=f"Dossier not found: {post_id}")
     return factual_summary.build_summary(post, INTERCEPTS_STORE)
+
+
+# Six-axis fingerprint of an identifier over every stored post (the browser holds only the newest few hundred).
+@protected.get("/api/entity/{value}/fingerprint")
+def entity_fingerprint(value: str):
+    if not value.strip() or len(value) > 200:
+        raise HTTPException(status_code=422, detail="Identifier must be 1-200 characters")
+    return fingerprint.compute(value, INTERCEPTS_STORE)
 
 
 # E-mail the dossier PDF to a higher authority. Sends over SMTP when PRAHARI_SMTP_HOST is set; otherwise records a
