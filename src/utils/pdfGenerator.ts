@@ -1,6 +1,7 @@
 import jsPDF from 'jspdf';
 import { InterceptPost } from '../types';
 import type { OfficerProfile } from '../services/accessToken';
+import type { FactualSummary } from '../services/api';
 
 /**
  * Sanitizes text for jsPDF standard fonts.
@@ -38,6 +39,8 @@ export interface DossierPdfOptions {
   risk?: { level: string; score?: number } | null;
   /** Station public key from GET /api/pubkey, if fetched. */
   publicKey?: { keyId: string; publicKey: string } | null;
+  /** Cited factual summary (section 0) and the records it cites (final section). */
+  summary?: FactualSummary | null;
   /** Trigger a browser download (default true). */
   download?: boolean;
 }
@@ -247,6 +250,15 @@ function renderReport(post: InterceptPost, opts: DossierPdfOptions): jsPDF {
     paragraph('NOTE: This record is SYNTHETIC DEMONSTRATION DATA and must not be used as evidence.', 8.5, 'bold', [180, 30, 40]);
   }
 
+  // ------------------------------------------------------------------ 0. factual summary (cited)
+  const summary = opts.summary;
+  if (summary && summary.sentences.length) {
+    heading('0', 'FACTUAL SUMMARY', 'Every sentence ends with the message(s) it rests on; those messages are reproduced in the final section.');
+    summary.sentences.forEach((s, i) => paragraph(`${i + 1}. ${s.text}`, 8.4));
+    paragraph(summary.label, 7.4, 'italic', MUTED);
+    codeBox('SUMMARY SHA-256 (UTF-8 text of the sentences above, one per line)', summary.summarySha256);
+  }
+
   // ------------------------------------------------------------------ 1. header & case metadata
   const captured = post.capturedAtUtc || post.timestamp;
   const riskLine = opts.risk
@@ -398,6 +410,30 @@ function renderReport(post: InterceptPost, opts: DossierPdfOptions): jsPDF {
     'This document is produced by a hackathon prototype. The SHA-256 digest and Ed25519 signature show that the record has not changed since capture and that it was produced by this server; they do not identify the officer or prove the time of capture. Have the police legal cell review before any use in proceedings.',
     7.6, 'normal', MUTED,
   );
+
+  // ------------------------------------------------------------------ 6. referenced records (own page)
+  if (summary && summary.records.length) {
+    newPage();
+    heading('6', 'REFERENCED EVIDENCE RECORDS & SUMMARY INTEGRITY', 'The messages cited in Section 0, as stored. Hashes are SHA-256 over each message\'s original UTF-8 text.');
+    codeBox('SUMMARY SHA-256', summary.summarySha256);
+    paragraph(
+      summary.mode === 'deterministic'
+        ? 'Summary built by the PRAHARI server from all stored records.'
+        : 'Summary built in the browser from the records loaded at the time (server unreachable).',
+      7.4, 'italic', MUTED,
+    );
+    for (const r of summary.records) {
+      ensure(30);
+      kv([
+        ['Message', `[${r.id}]`],
+        ['Channel', r.channel || '-'],
+        ['Time', r.timestamp],
+      ], 30);
+      codeBox('SHA-256', r.sha256 || '-');
+      paragraph(r.text || '', 8, 'normal', INK, true);
+      y += 2;
+    }
+  }
 
   // page numbers + footer disclaimer on every page
   const pages = doc.getNumberOfPages();

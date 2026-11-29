@@ -26,6 +26,19 @@ export interface DispatchPayload {
   remarks?: string;
   pdfBase64: string;
   filename: string;
+  /** Officer-edited subject and body; the server writes its own when these are omitted. */
+  subject?: string;
+  body?: string;
+}
+
+export interface FactualSummary {
+  postId: string;
+  mode: 'deterministic' | 'deterministic-local';
+  label: string;
+  sentences: { text: string; citations: string[] }[];
+  summaryText: string;
+  summarySha256: string;
+  records: { id: string; channel: string; timestamp: string; sha256: string; text: string }[];
 }
 
 export interface DispatchResult {
@@ -514,6 +527,16 @@ export const prahariApi = {
    * E-mail a dossier PDF to a higher authority (SMTP on the server, or a logged dry run when SMTP is not set up).
    * `offline: true` means the backend could not be reached at all.
    */
+  /** Cited factual summary of a post for the report; null when the backend is unreachable or the post is unknown. */
+  async getDossierSummary(postId: string): Promise<FactualSummary | null> {
+    try {
+      const res = await apiFetch(`${API_BASE_URL}/dossier/${encodeURIComponent(postId)}/summary`, { signal: AbortSignal.timeout(8000) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  },
+
   async dispatchDossierEmail(postId: string, payload: DispatchPayload): Promise<{ ok: boolean; result?: DispatchResult; error?: string; offline?: boolean }> {
     try {
       const res = await apiFetch(`${API_BASE_URL}/dossier/${encodeURIComponent(postId)}/dispatch`, {

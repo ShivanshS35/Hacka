@@ -29,6 +29,7 @@ import watchlist
 import dispatch
 import evidence
 import images
+import factual_summary
 from sign import StationSigner
 
 log = logging.getLogger("prahari")
@@ -934,6 +935,15 @@ class DispatchRequest(BaseModel):
     remarks: Optional[str] = Field(default="", max_length=1000)
     pdfBase64: str = Field(min_length=8, max_length=dispatch.MAX_PDF_BASE64_CHARS + 64)
     filename: str = Field(default="prahari_evidence.pdf", max_length=120)
+    # Optional officer-edited subject and body; the server's own are used when these are empty.
+    subject: Optional[str] = Field(default=None, max_length=200)
+    body: Optional[str] = Field(default=None, max_length=20000)
+
+    @field_validator("subject")
+    @classmethod
+    def _one_line_subject(cls, value: Optional[str]) -> Optional[str]:
+        # a newline in a header could inject extra headers; collapse it to one line
+        return re.sub(r"[\r\n]+", " ", value).strip() if value else value
 
     @field_validator("recipientEmail")
     @classmethod
@@ -967,6 +977,15 @@ def _dispatch_summary(post: Dict[str, Any]) -> Dict[str, Any]:
             "sha256": post.get("sha256"), "chainSequence": link.get("sequence")}
 
 
+# Cited factual summary for the report: deterministic sentences over the stored records, each ending in [message ids].
+@protected.get("/api/dossier/{post_id}/summary")
+def dossier_summary(post_id: str):
+    post = next((p for p in INTERCEPTS_STORE if p["id"] == post_id), None) or casework.stored_post(DB_PATH, post_id)
+    if post is None:
+        raise HTTPException(status_code=404, detail=f"Dossier not found: {post_id}")
+    return factual_summary.build_summary(post, INTERCEPTS_STORE)
+
+
 # E-mail the dossier PDF to a higher authority. Sends over SMTP when PRAHARI_SMTP_HOST is set; otherwise records a
 # simulated dispatch (dry run). Every attempt is written to the hash-chained audit log as DISPATCH_EVIDENCE.
 @protected.post("/api/dossier/{post_id}/dispatch")
@@ -991,7 +1010,8 @@ async def dispatch_dossier(post_id: str, req: DispatchRequest, officer: OfficerP
     cfg = dispatch.smtp_config()
     detail = {"recipientEmail": req.recipientEmail, "recipientRole": req.recipientRole, "pdfSha256": pdf_sha256,
               "pdfBytes": len(pdf), "filename": filename, "caseId": summary["caseId"], "remarks": remarks[:200],
-              "mode": "smtp" if cfg else "dry_run", "officer": officer.audit_meta()}
+              "mode": "smtp" if cfg else "dry_run", "officer": officer.audit_meta(),
+              "subject": (req.subject or "")[:120], "customBody": bool(req.body and req.body.strip())}
 
     if cfg is None:
         detail["status"] = "SIMULATED_DISPATCH"
@@ -1001,8 +1021,13 @@ async def dispatch_dossier(post_id: str, req: DispatchRequest, officer: OfficerP
                 "dispatchedAt": dispatched_at, "caseId": summary["caseId"],
                 "message": "SMTP not configured; logged as simulated authority dispatch."}
 
-    subject = f"[PRAHARI] Evidence {summary['caseId']} | {summary['district']} | Risk {summary['riskLevel']}"
-    body = dispatch.build_body(summary, req.recipientRole, remarks, officer.actor(), pdf_sha256)
+    subject = req.subject or f"[PRAHARI] Evidence {summary['caseId']} | {summary['district']} | Risk {summary['riskLevel']}"
+    if req.body and req.body.strip():
+        # officer-written body; the server still states who sent it and which file is attached
+        body = (f"{req.body.rstrip()}\n\n--\nSent through PRAHARI by {officer.actor()}.\n"
+                f"Attached: {filename} (SHA-256 {pdf_sha256})\n")
+    else:
+        body = dispatch.build_body(summary, req.recipientRole, remarks, officer.actor(), pdf_sha256)
     msg = dispatch.build_message(cfg, req.recipientEmail, subject, body, pdf, filename)
     try:
         await asyncio.to_thread(dispatch.send, cfg, msg)

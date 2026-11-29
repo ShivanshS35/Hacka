@@ -48,6 +48,7 @@ import {
 } from '../data/mockData';
 import { sound } from '../utils/audio';
 import { generateDossierPDF } from '../utils/pdfGenerator';
+import { collectReportContext } from '../utils/reportContext';
 import { prahariApi } from '../services/api';
 
 interface WarMonitorLiveAppProps {
@@ -229,9 +230,9 @@ export const WarMonitorLiveApp: React.FC<WarMonitorLiveAppProps> = ({ onOpenEdit
     setTimeout(() => setCopiedHash(false), 2000);
   };
 
-  const handleDownloadPDF = (post: InterceptPost) => {
+  const handleDownloadPDF = async (post: InterceptPost) => {
     sound.playSuccessChime();
-    generateDossierPDF(post);
+    generateDossierPDF(post, await collectReportContext(post, posts));
   };
 
   const toggleSound = () => {

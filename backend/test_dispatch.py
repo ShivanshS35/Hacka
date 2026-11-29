@@ -213,3 +213,22 @@ def test_port_465_uses_implicit_tls(monkeypatch):
     post = _post()
     assert service.post(f"/api/dossier/{post['id']}/dispatch", json=_payload()).json()["status"] == "SENT"
     assert used["ssl"] is True and "starttls" not in FakeSMTP.instances[-1].calls
+
+
+# ------------------------------------------------------------------- officer-edited subject and body
+def test_edited_subject_and_body_are_sent_with_sender_and_pdf_hash(monkeypatch):
+    FakeSMTP.instances.clear()
+    monkeypatch.setenv("PRAHARI_SMTP_HOST", "smtp.test.invalid")
+    monkeypatch.setattr(dispatch.smtplib, "SMTP", FakeSMTP)
+    post = _post()
+    r = _client_for("inspector_alwar").post(f"/api/dossier/{post['id']}/dispatch", json=_payload(
+        subject="Sir, Evidence Report\r\nBcc: attacker@evil.test", body="Sir,\n\nThis is the evidence.\n\nRegards"))
+    assert r.status_code == 200, r.text
+    msg = email.message_from_bytes(FakeSMTP.instances[-1].sent[0].as_bytes())
+    assert msg["Bcc"] is None                                   # newline in the subject cannot add a header
+    assert msg["Subject"] == "Sir, Evidence Report Bcc: attacker@evil.test"
+    text = next(p for p in msg.walk() if p.get_content_type() == "text/plain").get_payload(decode=True).decode()
+    assert text.startswith("Sir,\n\nThis is the evidence.")
+    assert "INSPECTOR Vikram Singh Rathore" in text and dispatch.sha256_hex(FAKE_PDF) in text
+    row = _dispatch_rows(post["id"])[0]["detail"]
+    assert row["customBody"] is True and row["subject"].startswith("Sir, Evidence Report")

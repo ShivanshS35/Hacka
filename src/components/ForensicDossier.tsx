@@ -22,7 +22,7 @@ import {
   Maximize2,
   X,
   ShieldAlert,
-  Send
+  Mail
 } from 'lucide-react';
 import { InterceptPost, VerifyResult } from '../types';
 import { chainOk, describeChain, NO_TIMESTAMP_NOTE } from '../utils/evidenceChain';
@@ -147,7 +147,7 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
     sound.playWaxSealStamp();
     setExporting(true);
     try {
-      generateDossierPDF(activePost, await collectReportContext(activePost));
+      generateDossierPDF(activePost, await collectReportContext(activePost, caseList));
     } finally {
       setExporting(false);
     }
@@ -308,13 +308,13 @@ export const ForensicDossier: React.FC<ForensicDossierProps> = ({
             aria-expanded={dispatchOpen}
             className="flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-100 px-3 py-1.5 rounded-lg text-xs font-semibold border border-amber-500/40 transition-colors"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">DISPATCH TO AUTHORITY</span>
-            <span className="sm:hidden">SEND</span>
+            <Mail className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">DIRECT MAIL EVIDENCE</span>
+            <span className="sm:hidden">MAIL</span>
           </button>
         </div>
       </header>
-      {dispatchOpen && <DispatchToAuthority post={activePost} onClose={() => setDispatchOpen(false)} />}
+      {dispatchOpen && <DispatchToAuthority post={activePost} casePosts={caseList} onClose={() => setDispatchOpen(false)} />}
 
       {/* ======================================================== */}
       {/* 3. MAIN INTERACTIVE EXPERIENCE                           */}
