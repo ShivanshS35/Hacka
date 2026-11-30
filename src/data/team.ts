@@ -24,7 +24,7 @@ export const TEAM: TeamMember[] = [
   {
     id: 'atharv-singh',
     name: 'Atharv Singh',
-    role: 'Team Leader',
+    role: 'Heart of Team',
     photo: 'atharv-singh.jpg',
     email: '',
     github: '',
@@ -33,7 +33,7 @@ export const TEAM: TeamMember[] = [
   {
     id: 'sanskaar-tiwari',
     name: 'Sanskaar Tiwari',
-    role: 'TODO',
+    role: 'Frontend & Backend',
     photo: 'sanskaar-tiwari.jpg',
     email: '',
     github: '',
@@ -42,7 +42,7 @@ export const TEAM: TeamMember[] = [
   {
     id: 'shivansh-singh',
     name: 'Shivansh Singh',
-    role: 'Lead Developer',
+    role: 'Sleeper Class & Backstabber 🔪',
     photo: 'shivansh-singh.jpg',
     email: '',
     github: 'https://github.com/ShivanshS35',
