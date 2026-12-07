@@ -1,0 +1,13 @@
+name,where,licence,reason
+Agora darknet marketplace listings,Kaggle (login required),none listed on Kaggle,Licence not stated and download needs a Kaggle account; not used.
+CoDA (Dark Web text corpus),S2W / KAIST,"research-only, gated application",Gated; access terms forbid redistribution; not requested.
+DUTA-10K,GVIS / Universidad de Leon,access terms not found publicly,No public download or licence found.
+lince-benchmark/lince,https://huggingface.co/datasets/lince-benchmark/lince,no licence tag,Licence not stated.
+"Scam-AI/*, FraudBench and similar",Hugging Face,non-commercial or gated,Licence does not allow our use or needs an access request.
+agarwalayushi/hinglish,Hugging Face,CC BY 4.0,"Speech (audio) corpus, not text; out of scope."
+jason1966/PromptCloudHQ_flipkart-products,Hugging Face,unknown,Licence unknown.
+"Any PS02 data (organiser demo data, our PS02 labels, PS02 answer key, ps02_max file)",local,n/a,Excluded by the project owner.
+"VeriDark (SilkRoad1, Agora, DarkReddit+ authorship sets)",Zenodo 6998371 / 7018853 / 6998363 / 6998375,restricted access on Zenodo,Access must be requested; not requested.
+ai4bharat/IndicCorpV2,https://huggingface.co/datasets/ai4bharat/IndicCorpV2,no licence tag on Hugging Face,"Licence not stated on the dataset page; Sangraha (source_030, CC BY 4.0) used instead."
+HingCB Hinglish cyberbullying benchmark,Zenodo 22308396,none listed,Licence not stated.
+Turkish ham/spam/smishing SMS corpus,Zenodo 23374309,CC BY 4.0 but restricted access,Access must be requested.

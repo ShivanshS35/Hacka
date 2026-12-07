@@ -1,0 +1,1164 @@
+{
+  "_comment": "PRAHARI training-data source registry (locations only; nothing is downloaded until someone runs acquire.py). Licences read from each publisher's API or dataset card on 2026-12-07. No PS02 data is used. No size cap applied to this list.",
+  "sources": [
+    {
+      "id": "source_001",
+      "name": "UCI SMS Spam Collection",
+      "publisher": "UCI Machine Learning Repository (Almeida & Gomez Hidalgo)",
+      "landing": "https://archive.ics.uci.edu/dataset/228/sms+spam+collection",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "negatives (ham) and spam; real SMS",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://archive.ics.uci.edu/static/public/228/sms+spam+collection.zip",
+          "name": "sms_spam_collection.zip",
+          "size": 203415
+        }
+      ],
+      "total_bytes": 203415
+    },
+    {
+      "id": "source_002",
+      "name": "SMS Phishing Dataset (Mishra & Soni)",
+      "publisher": "Mendeley Data, doi:10.17632/f45bkkt8pr.1",
+      "landing": "https://data.mendeley.com/datasets/f45bkkt8pr/1",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "smishing / spam / ham; real SMS, many Indian",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://data.mendeley.com/public-files/datasets/f45bkkt8pr/files/edb361de-918d-469f-9106-e84823830665/file_downloaded",
+          "name": "Dataset_5971.zip",
+          "size": 244698
+        }
+      ],
+      "skip_reason": "Publisher returns HTTP 403 to automated downloads; not bypassed. Download Dataset_5971.zip by hand from the landing page into raw/source_002/ if wanted. Its 5,971 messages already reach us inside source_006 (Mishra & Soni part).",
+      "total_bytes": 244698
+    },
+    {
+      "id": "source_003",
+      "name": "Drug trade messages on Tor in Finnish, English and Polish (Nurmi et al.)",
+      "publisher": "Zenodo record 15300503",
+      "landing": "https://zenodo.org/records/15300503",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "DRUGS positives (real dark-web drug trade messages)",
+      "language": "en,pl,fi",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/15300503/files/English.zip?download=1",
+          "name": "English.zip",
+          "size": 9715555
+        },
+        {
+          "url": "https://zenodo.org/records/15300503/files/Polish.zip?download=1",
+          "name": "Polish.zip",
+          "size": 19239929
+        },
+        {
+          "url": "https://zenodo.org/records/15300503/files/Finnish.zip?download=1",
+          "name": "Finnish.zip",
+          "size": 1638580
+        }
+      ],
+      "total_bytes": 30594064
+    },
+    {
+      "id": "source_004",
+      "name": "telegram-spam-ham",
+      "publisher": "Hugging Face thehamkercat/telegram-spam-ham",
+      "landing": "https://huggingface.co/datasets/thehamkercat/telegram-spam-ham",
+      "licence": "WTFPL",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "Telegram spam vs ham; Telegram-style negatives",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/thehamkercat/telegram-spam-ham/resolve/dbf0a97b4b8c/dataset.csv",
+          "name": "dataset.csv",
+          "size": 6758439
+        }
+      ],
+      "total_bytes": 6758439
+    },
+    {
+      "id": "source_005",
+      "name": "Phishing Email Dataset (copy of Kaggle 'Phishing Email Detection')",
+      "publisher": "Hugging Face zefang-liu/phishing-email-dataset",
+      "landing": "https://huggingface.co/datasets/zefang-liu/phishing-email-dataset",
+      "licence": "LGPL-3.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "phishing / safe emails (SCAM vs BENIGN)",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/zefang-liu/phishing-email-dataset/resolve/34085a032c12/Phishing_Email.csv",
+          "name": "Phishing_Email.csv",
+          "size": 52034604
+        }
+      ],
+      "total_bytes": 52034604
+    },
+    {
+      "id": "source_006",
+      "name": "Scam Shield (v2.0.0)",
+      "publisher": "Hugging Face rasheq/scam-shield-sms",
+      "landing": "https://huggingface.co/datasets/rasheq/scam-shield-sms",
+      "licence": "CC BY 4.0 (each part keeps its source licence: IMC'25 CC BY 4.0, Mishra & Soni CC BY 4.0, NCSU MIT, Nazario CC BY 4.0, Enron-Spam public research corpus)",
+      "commercial_use": true,
+      "synthetic": "partial (origin=written rows are AI-written; origin=translated rows are translations)",
+      "role": "safe / spam / scam messages",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799/train.csv",
+          "name": "train.csv",
+          "size": 13617117
+        },
+        {
+          "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799/val.csv",
+          "name": "val.csv",
+          "size": 769876
+        },
+        {
+          "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799/test.csv",
+          "name": "test.csv",
+          "size": 744379
+        },
+        {
+          "url": "https://huggingface.co/datasets/rasheq/scam-shield-sms/resolve/596ea9aab799/README.md",
+          "name": "README.md",
+          "size": 5784
+        }
+      ],
+      "total_bytes": 15137156
+    },
+    {
+      "id": "source_007",
+      "name": "ScamShield multilingual smishing corpus",
+      "publisher": "Hugging Face sidzzz07/scamshield-dataset",
+      "landing": "https://huggingface.co/datasets/sidzzz07/scamshield-dataset",
+      "licence": "MIT",
+      "commercial_use": true,
+      "synthetic": "partial (card: annotations machine-generated + expert; language creators crowdsourced + machine-generated)",
+      "role": "Hindi / Hinglish / English scam vs legitimate",
+      "language": "en,hi,hi-Latn",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/sidzzz07/scamshield-dataset/resolve/059dee884476/train.jsonl",
+          "name": "train.jsonl",
+          "size": 37541871
+        },
+        {
+          "url": "https://huggingface.co/datasets/sidzzz07/scamshield-dataset/resolve/059dee884476/val.jsonl",
+          "name": "val.jsonl",
+          "size": 4377027
+        },
+        {
+          "url": "https://huggingface.co/datasets/sidzzz07/scamshield-dataset/resolve/059dee884476/test.jsonl",
+          "name": "test.jsonl",
+          "size": 4393460
+        },
+        {
+          "url": "https://huggingface.co/datasets/sidzzz07/scamshield-dataset/resolve/059dee884476/README.md",
+          "name": "README.md",
+          "size": 981
+        }
+      ],
+      "total_bytes": 46313339
+    },
+    {
+      "id": "source_008",
+      "name": "Indian Scam SMS (synthetic, audited)",
+      "publisher": "Hugging Face Ridham115/indian-scam-sms-synthetic-audited",
+      "landing": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "yes (every row LLM-written, then audited)",
+      "role": "Indian scam SMS and hard-negative look-alikes",
+      "language": "en-IN,hi,hi-Latn,code-mixed",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited/resolve/45e92c38ba20/data/synthetic_audited.csv",
+          "name": "synthetic_audited.csv",
+          "size": 389521
+        },
+        {
+          "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited/resolve/45e92c38ba20/label_rubric.md",
+          "name": "label_rubric.md",
+          "size": 4224
+        },
+        {
+          "url": "https://huggingface.co/datasets/Ridham115/indian-scam-sms-synthetic-audited/resolve/45e92c38ba20/README.md",
+          "name": "README.md",
+          "size": 7124
+        }
+      ],
+      "total_bytes": 400869
+    },
+    {
+      "id": "source_009",
+      "name": "Synthetic Multi-Turn Scam and Non-Scam Phone Dialogue",
+      "publisher": "Hugging Face BothBosu/scam-dialogue",
+      "landing": "https://huggingface.co/datasets/BothBosu/scam-dialogue",
+      "licence": "Apache-2.0",
+      "commercial_use": true,
+      "synthetic": "yes",
+      "role": "scam vs non-scam dialogue",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/BothBosu/scam-dialogue/resolve/321b961b5ae3/scam-dialogue_all.csv",
+          "name": "scam-dialogue_all.csv",
+          "size": 2267350
+        }
+      ],
+      "total_bytes": 2267350
+    },
+    {
+      "id": "source_010",
+      "name": "all-scam-spam",
+      "publisher": "Hugging Face FredZhang7/all-scam-spam",
+      "landing": "https://huggingface.co/datasets/FredZhang7/all-scam-spam",
+      "licence": "Apache-2.0",
+      "commercial_use": true,
+      "synthetic": "no (1,040 rows hand-collected 'with some help from ChatGPT')",
+      "role": "multilingual spam vs ham",
+      "language": "multi (43)",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/FredZhang7/all-scam-spam/resolve/802cef358a0a/junkmail_dataset.csv",
+          "name": "junkmail_dataset.csv",
+          "size": 67208926
+        }
+      ],
+      "total_bytes": 67208926
+    },
+    {
+      "id": "source_011",
+      "name": "WNUT-17 Emerging and Rare Entities",
+      "publisher": "leondz/emerging_entities_17 (GitHub), mirrored as Hugging Face leondz/wnut_17",
+      "landing": "https://huggingface.co/datasets/leondz/wnut_17",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "NER on noisy social-media text (person, location, corporation, product, group, creative-work)",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/leondz/emerging_entities_17/master/wnut17train.conll",
+          "name": "wnut17train.conll",
+          "size": 493781
+        },
+        {
+          "url": "https://raw.githubusercontent.com/leondz/emerging_entities_17/master/emerging.dev.conll",
+          "name": "emerging.dev.conll",
+          "size": 114749
+        },
+        {
+          "url": "https://raw.githubusercontent.com/leondz/emerging_entities_17/master/emerging.test.annotated",
+          "name": "emerging.test.annotated",
+          "size": 192425
+        }
+      ],
+      "total_bytes": 800955
+    },
+    {
+      "id": "source_012",
+      "name": "Naamapadam (Hindi part)",
+      "publisher": "AI4Bharat, Hugging Face ai4bharat/naamapadam",
+      "landing": "https://huggingface.co/datasets/ai4bharat/naamapadam",
+      "licence": "CC0-1.0",
+      "commercial_use": true,
+      "synthetic": "no (silver labels projected from English; test set human-annotated)",
+      "role": "Hindi NER (PER, LOC, ORG)",
+      "language": "hi",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/ai4bharat/naamapadam/resolve/9d4f21ac57d1/data/hi_IndicNER_v1.0.zip",
+          "name": "hi_IndicNER_v1.0.zip",
+          "size": 82327771
+        }
+      ],
+      "total_bytes": 82327771
+    },
+    {
+      "id": "source_013",
+      "name": "CMU Hinglish Document Grounded Conversations",
+      "publisher": "Hugging Face festvox/cmu_hinglish_dog",
+      "landing": "https://huggingface.co/datasets/festvox/cmu_hinglish_dog",
+      "licence": "CC BY-SA 3.0 / GFDL",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "benign Hinglish chat negatives",
+      "language": "hi-Latn,en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/festvox/cmu_hinglish_dog/resolve/19796c6fb320/data/train-00000-of-00001.parquet",
+          "name": "train.parquet",
+          "size": 843924
+        },
+        {
+          "url": "https://huggingface.co/datasets/festvox/cmu_hinglish_dog/resolve/19796c6fb320/data/validation-00000-of-00001.parquet",
+          "name": "validation.parquet",
+          "size": 96336
+        },
+        {
+          "url": "https://huggingface.co/datasets/festvox/cmu_hinglish_dog/resolve/19796c6fb320/data/test-00000-of-00001.parquet",
+          "name": "test.parquet",
+          "size": 99568
+        }
+      ],
+      "total_bytes": 1039828
+    },
+    {
+      "id": "source_014",
+      "name": "English to Hinglish",
+      "publisher": "Hugging Face findnitai/english-to-hinglish",
+      "landing": "https://huggingface.co/datasets/findnitai/english-to-hinglish",
+      "licence": "Apache-2.0",
+      "commercial_use": true,
+      "synthetic": "partial (field source: 1 = human annotated, 0 = synthetically generated)",
+      "role": "benign Hinglish negatives",
+      "language": "hi-Latn",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/findnitai/english-to-hinglish/resolve/f59272a5ecb0/hinglish_upload_v1.json",
+          "name": "hinglish_upload_v1.json",
+          "size": 27122089
+        }
+      ],
+      "total_bytes": 27122089
+    },
+    {
+      "id": "source_015",
+      "name": "Hinglish Everyday Conversations 1M",
+      "publisher": "Hugging Face Abhishekcr448/Hinglish-Everyday-Conversations-1M",
+      "landing": "https://huggingface.co/datasets/Abhishekcr448/Hinglish-Everyday-Conversations-1M",
+      "licence": "MIT",
+      "commercial_use": true,
+      "synthetic": "yes (card: synthetically created)",
+      "role": "benign Hinglish negatives (synthetic)",
+      "language": "hi-Latn",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/Abhishekcr448/Hinglish-Everyday-Conversations-1M/resolve/cf040b1b8085/hinglish_conversations.csv",
+          "name": "hinglish_conversations.csv",
+          "size": 184679475
+        }
+      ],
+      "total_bytes": 184679475
+    },
+    {
+      "id": "source_016",
+      "name": "Six-Year Indian Stock Market Dataset (news sentiment file only)",
+      "publisher": "Hugging Face mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker",
+      "landing": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker",
+      "licence": "MIT",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "BENIGN hard negatives: legitimate Indian finance language",
+      "language": "en-IN",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker/resolve/7a03a7bd3cfe/dataset/news_sentiment.csv",
+          "name": "news_sentiment.csv",
+          "size": 18543876
+        }
+      ],
+      "total_bytes": 18543876
+    },
+    {
+      "id": "source_017",
+      "name": "Bitcoin news headlines (actual headlines part only)",
+      "publisher": "Hugging Face HiyawErtiro/bitcoin-news-sentiments-latest",
+      "landing": "https://huggingface.co/datasets/HiyawErtiro/bitcoin-news-sentiments-latest",
+      "licence": "MIT",
+      "commercial_use": true,
+      "synthetic": "no (the synthetic_data part is NOT downloaded)",
+      "role": "BENIGN hard negatives: legitimate crypto language",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/HiyawErtiro/bitcoin-news-sentiments-latest/resolve/0a9f5cc2f947/actual_news_headlines/train-00000-of-00001.parquet",
+          "name": "actual_news_headlines.parquet",
+          "size": 2882634
+        }
+      ],
+      "total_bytes": 2882634
+    },
+    {
+      "id": "source_018",
+      "name": "TGDataset (all 4 parts)",
+      "publisher": "Zenodo record 7640712 (La Morgia et al., 'TGDataset')",
+      "landing": "https://zenodo.org/records/7640712",
+      "licence": "CC BY 4.0",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "UNLABELLED real Telegram channel corpus (for domain-adaptive pre-training and active learning only)",
+      "language": "multi",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/7640712/files/TGDataset_4.tar.gz?download=1",
+          "name": "TGDataset_4.tar.gz",
+          "size": 9493027231,
+          "md5": "d2c7c4bb84d745c58f8e04c1730f1758"
+        },
+        {
+          "url": "https://zenodo.org/records/7640712/files/TGDataset_2.tar.gz?download=1",
+          "name": "TGDataset_2.tar.gz",
+          "size": 20438012013,
+          "md5": "83e5b3bf47501294496c76befb4991f3"
+        },
+        {
+          "url": "https://zenodo.org/records/7640712/files/TGDataset_3.tar.gz?download=1",
+          "name": "TGDataset_3.tar.gz",
+          "size": 21051491206,
+          "md5": "42b02ec675b2153d800cad3f4ae869f0"
+        },
+        {
+          "url": "https://zenodo.org/records/7640712/files/TGDataset_1.tar.gz?download=1",
+          "name": "TGDataset_1.tar.gz",
+          "size": 19713507083,
+          "md5": "4309e8bc3db05d95dd870092631fb90e"
+        }
+      ],
+      "total_bytes": 70696037533
+    },
+    {
+      "id": "source_019",
+      "name": "TACTIC v1.0.1 (code and taxonomy only)",
+      "publisher": "Zenodo record 21469621",
+      "landing": "https://zenodo.org/records/21469621",
+      "licence": "MIT",
+      "commercial_use": true,
+      "synthetic": "no",
+      "role": "reference taxonomy of illicit Telegram activity (no message data)",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/21469621/files/feglez/tactic-v1.0.1.zip?download=1",
+          "name": "tactic-v1.0.1.zip",
+          "size": 3250856
+        }
+      ],
+      "total_bytes": 3250856
+    },
+    {
+      "id": "source_020",
+      "name": "Evolution dark web cryptomarket, structured forum and marketplace data (2014-2015)",
+      "publisher": "Zenodo record 10171217",
+      "landing": "https://zenodo.org/records/10171217",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "DRUGS / ARMS / DOCUMENTS / FINANCIAL positives: real dark-market listings and forum posts with market categories",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/10171217/files/data-and-readme.zip?download=1",
+          "name": "data-and-readme.zip",
+          "size": 332606424,
+          "md5": "e144a1a0bdb9a8bc6bf831a84e0b501e"
+        },
+        {
+          "url": "https://zenodo.org/records/10171217/files/dataset-generation-code.zip?download=1",
+          "name": "dataset-generation-code.zip",
+          "size": 48698,
+          "md5": "2eab598141df9eab7deb1c84e7d90cba"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 332655122
+    },
+    {
+      "id": "source_021",
+      "name": "Cebulka (Polish dark web cryptomarket and image board) messages",
+      "publisher": "Zenodo record 10810939",
+      "landing": "https://zenodo.org/records/10810939",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "DRUGS positives (adverts) and dark-web community chatter",
+      "language": "pl",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/10810939/files/cebulka_community.csv?download=1",
+          "name": "cebulka_community.csv",
+          "size": 8903169,
+          "md5": "25d3ba36546435df61c192bb62e5cf88"
+        },
+        {
+          "url": "https://zenodo.org/records/10810939/files/cebulka_adverts.zip?download=1",
+          "name": "cebulka_adverts.zip",
+          "size": 4756078,
+          "md5": "e501830f3e0d031f293b90a0a8127f39"
+        },
+        {
+          "url": "https://zenodo.org/records/10810939/files/cebulka_community.zip?download=1",
+          "name": "cebulka_community.zip",
+          "size": 6444426,
+          "md5": "2433c6b272975748d63b6f61d0e89960"
+        },
+        {
+          "url": "https://zenodo.org/records/10810939/files/cebulka_adverts_total.csv?download=1",
+          "name": "cebulka_adverts_total.csv",
+          "size": 5474127,
+          "md5": "77b5552524948ee0b56c0e41178efb16"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 25577800
+    },
+    {
+      "id": "source_022",
+      "name": "The Pushshift Telegram Dataset (317M messages, 28K channels)",
+      "publisher": "Zenodo record 3607497 (Baumgartner et al., ICWSM 2020)",
+      "landing": "https://zenodo.org/records/3607497",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "UNLABELLED real Telegram corpus (pre-training, active learning)",
+      "language": "multi",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/3607497/files/accounts.ndjson.zst?download=1",
+          "name": "accounts.ndjson.zst",
+          "size": 125161770,
+          "md5": "a68ec75718218796caba58b8a06f871b"
+        },
+        {
+          "url": "https://zenodo.org/records/3607497/files/messages.ndjson.zst?download=1",
+          "name": "messages.ndjson.zst",
+          "size": 51942168171,
+          "md5": "ed90ff295afebccd47262280aecf33f2"
+        },
+        {
+          "url": "https://zenodo.org/records/3607497/files/channels.ndjson.zst?download=1",
+          "name": "channels.ndjson.zst",
+          "size": 7325115,
+          "md5": "80e678333976597384dcda0054677b67"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 52074655056
+    },
+    {
+      "id": "source_023",
+      "name": "Russian and Ukrainian War-related Telegram Channels",
+      "publisher": "Zenodo record 16949193",
+      "landing": "https://zenodo.org/records/16949193",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "UNLABELLED real Telegram corpus (channel and forward structure useful for network features)",
+      "language": "ru,uk,en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_5.csv?download=1",
+          "name": "post_texts_part_5.csv",
+          "size": 4551403375,
+          "md5": "6615b2c168f720a118347bd41abd4e7f"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_4.csv?download=1",
+          "name": "post_texts_part_4.csv",
+          "size": 7270802719,
+          "md5": "d916ad6916aed649a9cea65d76012ec9"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/channels.csv?download=1",
+          "name": "channels.csv",
+          "size": 16110693,
+          "md5": "489228e91c8ece952a5d1336df4be570"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_2.csv?download=1",
+          "name": "post_texts_part_2.csv",
+          "size": 4769096262,
+          "md5": "76693f2a9c2b892963f38527abcfd4d7"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_1.csv?download=1",
+          "name": "post_texts_part_1.csv",
+          "size": 6011195055,
+          "md5": "ca0b4626348f0cf5868275e8d85624ac"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_3.csv?download=1",
+          "name": "post_texts_part_3.csv",
+          "size": 7045302233,
+          "md5": "1d772a75ab4e6b0d548d522953a6503c"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/leiden_clusters.csv?download=1",
+          "name": "leiden_clusters.csv",
+          "size": 1506733,
+          "md5": "9b24ad160996a1bd4a009c48d13c1fde"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_fwd.csv?download=1",
+          "name": "post_fwd.csv",
+          "size": 600700247,
+          "md5": "4b0d3b6693a69047b20f844b4670a9d8"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_8.csv?download=1",
+          "name": "post_texts_part_8.csv",
+          "size": 5851319743,
+          "md5": "214335f9553bfdcb5107f72a86a4b5cd"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_6.csv?download=1",
+          "name": "post_texts_part_6.csv",
+          "size": 6873867981,
+          "md5": "72ca937be46d85efa5e9a6fce7cc33a9"
+        },
+        {
+          "url": "https://zenodo.org/records/16949193/files/post_texts_part_7.csv?download=1",
+          "name": "post_texts_part_7.csv",
+          "size": 5995691400,
+          "md5": "1b6daa8910ac0c46e0fc0a9b322bd91b"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 48986996441
+    },
+    {
+      "id": "source_024",
+      "name": "Phishing Email Curated Datasets (11 corpora, 1995-2022)",
+      "publisher": "Zenodo record 8339691 (Champa, Rabbi, Zibran)",
+      "landing": "https://zenodo.org/records/8339691",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "SCAM vs BENIGN emails",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/8339691/files/Nigerian_5.csv?download=1",
+          "name": "Nigerian_5.csv",
+          "size": 18253749,
+          "md5": "edfbbb89c40e7447f47867bcc82e72f9"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/Enron.csv?download=1",
+          "name": "Enron.csv",
+          "size": 44837129,
+          "md5": "10489e0fdcc8af6fe62135c689367d40"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/SpamAssasin.csv?download=1",
+          "name": "SpamAssasin.csv",
+          "size": 14879195,
+          "md5": "d921e0b2333bfaa058bd38193e6b3fbd"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/TREC_07.csv?download=1",
+          "name": "TREC_07.csv",
+          "size": 100246925,
+          "md5": "e5a5ae0de1580965191cb32806dc0dae"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/TREC_05.csv?download=1",
+          "name": "TREC_05.csv",
+          "size": 123130931,
+          "md5": "ef4023fa9e64247212487b77a4c7d98e"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/CEAS_08.csv?download=1",
+          "name": "CEAS_08.csv",
+          "size": 67902056,
+          "md5": "1f0d59191eec892a709995d48cd8decb"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/Nazario.csv?download=1",
+          "name": "Nazario.csv",
+          "size": 7811841,
+          "md5": "4022d055bb7cf8602f30f768f652e91e"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/Ling.csv?download=1",
+          "name": "Ling.csv",
+          "size": 9337509,
+          "md5": "eac6399dc0c7ae455aebb64423dadc8b"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/Nazario_5.csv?download=1",
+          "name": "Nazario_5.csv",
+          "size": 11755517,
+          "md5": "45db8330ea4aabbf72f5199949ae03e5"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/TREC_06.csv?download=1",
+          "name": "TREC_06.csv",
+          "size": 41922386,
+          "md5": "b840dc9477f86c098a71a0dfd25c928e"
+        },
+        {
+          "url": "https://zenodo.org/records/8339691/files/Nigerian_Fraud.csv?download=1",
+          "name": "Nigerian_Fraud.csv",
+          "size": 9192393,
+          "md5": "65fd47ae7cb4ae762e4be42b11905d63"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 449269631
+    },
+    {
+      "id": "source_025",
+      "name": "Phishing Website Dataset (10,395 sites with target brands)",
+      "publisher": "Zenodo record 8041387",
+      "landing": "https://zenodo.org/records/8041387",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "phishing vs legitimate web pages (URL / landing-page risk)",
+      "language": "multi",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_0001-0500.zip?download=1",
+          "name": "not-phishing_0001-0500.zip",
+          "size": 3641594889,
+          "md5": "cf446e4cec1a587d8d72be7235517848"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_5001-5151.zip?download=1",
+          "name": "phishing_5001-5151.zip",
+          "size": 215119563,
+          "md5": "50970df93524466719b61b24f48679e3"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/brands.csv?download=1",
+          "name": "brands.csv",
+          "size": 16951,
+          "md5": "4194175e26f89582dd0a641b34f897de"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_3501-4000.zip?download=1",
+          "name": "phishing_3501-4000.zip",
+          "size": 793527394,
+          "md5": "7a1355fac560498accc2a90a99974575"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_3001-3500.zip?download=1",
+          "name": "not-phishing_3001-3500.zip",
+          "size": 2958194162,
+          "md5": "63873ccf15834063fea01f16578f60d7"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_2001-2500.zip?download=1",
+          "name": "phishing_2001-2500.zip",
+          "size": 901101998,
+          "md5": "896405a2b2f7755935b5f7bf6a01770a"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_0501-1000.zip?download=1",
+          "name": "not-phishing_0501-1000.zip",
+          "size": 2892496140,
+          "md5": "8d632750a042f8d4340d4cb640f9d9f1"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_4501-5000.zip?download=1",
+          "name": "not-phishing_4501-5000.zip",
+          "size": 2850850920,
+          "md5": "2186e9593bb7bd80e5bfcb3ecddaf4ec"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_5001-5244.zip?download=1",
+          "name": "not-phishing_5001-5244.zip",
+          "size": 1640169518,
+          "md5": "fbc1035a63b8bf84b6945e1449e94359"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_4001-4500.zip?download=1",
+          "name": "phishing_4001-4500.zip",
+          "size": 763812122,
+          "md5": "e7e6820d53a76957861bb751516f8c93"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_0001-0500.zip?download=1",
+          "name": "phishing_0001-0500.zip",
+          "size": 808098099,
+          "md5": "5bf11b02abf019287d766b749d9d6f61"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_4001-4500.zip?download=1",
+          "name": "not-phishing_4001-4500.zip",
+          "size": 2396154166,
+          "md5": "8bb3c3dc1dfabf3c6a333f95b1619261"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_4501-5000.zip?download=1",
+          "name": "phishing_4501-5000.zip",
+          "size": 851320699,
+          "md5": "f1d46f07dcc01b3c0647f3e134a4f73c"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_1501-2000.zip?download=1",
+          "name": "phishing_1501-2000.zip",
+          "size": 774473597,
+          "md5": "69ab2d53a0b4096f98741b12ddbde377"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_3501-4000.zip?download=1",
+          "name": "not-phishing_3501-4000.zip",
+          "size": 3093820706,
+          "md5": "77b3a19590832dfc36018b5ea79a322b"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_2501-3000.zip?download=1",
+          "name": "phishing_2501-3000.zip",
+          "size": 789829863,
+          "md5": "907f9f661b477a45e3eac1e28ed3ce6a"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing.csv?download=1",
+          "name": "not-phishing.csv",
+          "size": 107438400,
+          "md5": "f5d218eb67f5d7bd0571e8089a8fc392"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_1001-1500.zip?download=1",
+          "name": "not-phishing_1001-1500.zip",
+          "size": 2545801791,
+          "md5": "4b55e08e1e85f67dc7d57c6dd2e5db46"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_1001-1500.zip?download=1",
+          "name": "phishing_1001-1500.zip",
+          "size": 884739011,
+          "md5": "a64bc89da4e0e8590395be0d392ccf10"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_2501-3000.zip?download=1",
+          "name": "not-phishing_2501-3000.zip",
+          "size": 2531616440,
+          "md5": "98f9215b683340ed62c55d884fdcd818"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_0501-1000.zip?download=1",
+          "name": "phishing_0501-1000.zip",
+          "size": 923486275,
+          "md5": "1dd12c51bddc79e7f7b491fcffa78725"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing_3001-3500.zip?download=1",
+          "name": "phishing_3001-3500.zip",
+          "size": 889699836,
+          "md5": "1d7de78695c42f92118695d17849c53c"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_2001-2500.zip?download=1",
+          "name": "not-phishing_2001-2500.zip",
+          "size": 2862054654,
+          "md5": "f63c8e8f265bce5d33eeedb377aa3132"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/phishing.csv?download=1",
+          "name": "phishing.csv",
+          "size": 61519197,
+          "md5": "513962464c413fc30b2030547a12868a"
+        },
+        {
+          "url": "https://zenodo.org/records/8041387/files/not-phishing_1501-2000.zip?download=1",
+          "name": "not-phishing_1501-2000.zip",
+          "size": 2329838908,
+          "md5": "caf3b0379578d38fac6c7c04fb5f459c"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 38506775299
+    },
+    {
+      "id": "source_026",
+      "name": "Phishing website dataset (early phishing detection)",
+      "publisher": "Zenodo record 4922598 (van Dooremaal, Burda, Allodi, Zannone)",
+      "landing": "https://zenodo.org/records/4922598",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "phishing vs benign web pages (URL / landing-page risk)",
+      "language": "multi",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/4922598/files/benign-rawdata.zip?download=1",
+          "name": "benign-rawdata.zip",
+          "size": 9987034510,
+          "md5": "9d0540df0c0d4f098f1df957fa09f666"
+        },
+        {
+          "url": "https://zenodo.org/records/4922598/files/phishing-rawdata.zip?download=1",
+          "name": "phishing-rawdata.zip",
+          "size": 20729283530,
+          "md5": "3952a079a422e97bcced124e6f7d41d9"
+        },
+        {
+          "url": "https://zenodo.org/records/4922598/files/associated-rawdata.zip?download=1",
+          "name": "associated-rawdata.zip",
+          "size": 7470979443,
+          "md5": "6c0d089e9937e718f708a8b6276fba76"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 38187297483
+    },
+    {
+      "id": "source_027",
+      "name": "Roman Urdu Phishing SMS Dataset",
+      "publisher": "Zenodo record 21810885",
+      "landing": "https://zenodo.org/records/21810885",
+      "licence": "CC BY 4.0",
+      "synthetic": "partial (card lists template IDs and source types; check Source_Type column)",
+      "role": "South-Asian romanised smishing vs legitimate SMS",
+      "language": "ur-Latn,en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/21810885/files/phishing_dataset_1000.xlsx?download=1",
+          "name": "phishing_dataset_1000.xlsx",
+          "size": 54062,
+          "md5": "c75f4d913d9e83da4da1e60e5b095593"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 54062
+    },
+    {
+      "id": "source_028",
+      "name": "HinEmo-9 code-mixed Hindi-English emotion dataset",
+      "publisher": "Zenodo record 22041925",
+      "landing": "https://zenodo.org/records/22041925",
+      "licence": "CC BY 4.0",
+      "synthetic": "no",
+      "role": "BENIGN real Hinglish / Hindi / English YouTube comments",
+      "language": "hi,hi-Latn,en",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/22041925/files/im-rakeshsahani/hinemo9-v1.0.1.zip?download=1",
+          "name": "hinemo9-v1.0.1.zip",
+          "size": 4165228,
+          "md5": "48f828f5776538cc3138a1cbe14dc52e"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 4165228
+    },
+    {
+      "id": "source_029",
+      "name": "YouTube cookery channel viewer comments in Hinglish",
+      "publisher": "Zenodo record 2841848",
+      "landing": "https://zenodo.org/records/2841848",
+      "licence": "ODC-BY",
+      "synthetic": "no",
+      "role": "BENIGN real Hinglish comments",
+      "language": "hi-Latn",
+      "files": [
+        {
+          "url": "https://zenodo.org/records/2841848/files/readme .docx?download=1",
+          "name": "readme .docx",
+          "size": 15020,
+          "md5": "d2ccbdfa4834150f0f2356aa666d3c11"
+        },
+        {
+          "url": "https://zenodo.org/records/2841848/files/nisha_preprocessing.csv?download=1",
+          "name": "nisha_preprocessing.csv",
+          "size": 417939,
+          "md5": "479cf2c733e8feb703d9d46c9f21bafd"
+        },
+        {
+          "url": "https://zenodo.org/records/2841848/files/readme (3).docx?download=1",
+          "name": "readme (3).docx",
+          "size": 15058,
+          "md5": "9a6de69eb2d4ec7dba5d329e591d4e09"
+        },
+        {
+          "url": "https://zenodo.org/records/2841848/files/kabita_preprocessing.csv?download=1",
+          "name": "kabita_preprocessing.csv",
+          "size": 409642,
+          "md5": "fba2f96288266b09c831ee7f1eb4d2cb"
+        },
+        {
+          "url": "https://zenodo.org/records/2841848/files/kabitakitchen.csv?download=1",
+          "name": "kabitakitchen.csv",
+          "size": 368435,
+          "md5": "a175efc14c023718933e41c243970fa3"
+        },
+        {
+          "url": "https://zenodo.org/records/2841848/files/Nishafin.csv?download=1",
+          "name": "Nishafin.csv",
+          "size": 383271,
+          "md5": "30daeac269b92da3be3921c23788fb18"
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 1609365
+    },
+    {
+      "id": "source_030",
+      "name": "Sangraha (Hindi subsets only)",
+      "publisher": "AI4Bharat, Hugging Face ai4bharat/sangraha",
+      "landing": "https://huggingface.co/datasets/ai4bharat/sangraha",
+      "licence": "CC BY 4.0",
+      "synthetic": "partial (synthetic/ folders are machine-translated or transliterated)",
+      "role": "UNLABELLED Hindi and romanised-Hindi text for language-model adaptation",
+      "language": "hi,hi-Latn",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/verified/hin",
+          "name": "verified/hin/ (folder of parquet shards)",
+          "size": 37340748989
+        },
+        {
+          "url": "https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/unverified/hin",
+          "name": "unverified/hin/ (folder of parquet shards)",
+          "size": 42703950857
+        },
+        {
+          "url": "https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/synthetic/hin_Deva",
+          "name": "synthetic/hin_Deva/ (folder of parquet shards)",
+          "size": 17186353232
+        },
+        {
+          "url": "https://huggingface.co/datasets/ai4bharat/sangraha/tree/main/synthetic/hin_Latn",
+          "name": "synthetic/hin_Latn/ (folder of parquet shards)",
+          "size": 12065920624
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 109296973702
+    },
+    {
+      "id": "source_031",
+      "name": "Phishing dataset: URL and web-page parts",
+      "publisher": "Hugging Face ealvaradob/phishing-dataset",
+      "landing": "https://huggingface.co/datasets/ealvaradob/phishing-dataset",
+      "licence": "Apache-2.0",
+      "synthetic": "no",
+      "role": "phishing URLs and web pages (its texts.json part is NOT used: it repeats source_002 and source_005)",
+      "language": "en",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/ealvaradob/phishing-dataset/resolve/55caf9af01ae/urls.json",
+          "name": "urls.json",
+          "size": 73157496
+        },
+        {
+          "url": "https://huggingface.co/datasets/ealvaradob/phishing-dataset/resolve/55caf9af01ae/webs.json",
+          "name": "webs.json",
+          "size": 465420302
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 538577798
+    },
+    {
+      "id": "source_032",
+      "name": "Six-Year Indian Stock Market Dataset (remaining news files)",
+      "publisher": "Hugging Face mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker",
+      "landing": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker",
+      "licence": "MIT",
+      "synthetic": "no",
+      "role": "BENIGN hard negatives: large volume of legitimate Indian finance news",
+      "language": "en-IN",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker/resolve/7a03a7bd3cfe/dataset/raw_dataset/businessstandard_raw.csv",
+          "name": "businessstandard_raw.csv",
+          "size": 101524213
+        },
+        {
+          "url": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker/resolve/7a03a7bd3cfe/dataset/raw_dataset/economictimes_raw.csv",
+          "name": "economictimes_raw.csv",
+          "size": 244219403
+        },
+        {
+          "url": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker/resolve/7a03a7bd3cfe/dataset/raw_dataset/financialexpress_raw.csv",
+          "name": "financialexpress_raw.csv",
+          "size": 505443875
+        },
+        {
+          "url": "https://huggingface.co/datasets/mveen3/Six_Year_Indian_Stock_Market_Dataset-News_and_Ticker/resolve/7a03a7bd3cfe/dataset/raw_dataset/moneycontrol_raw.csv",
+          "name": "moneycontrol_raw.csv",
+          "size": 26334509
+        }
+      ],
+      "commercial_use": true,
+      "total_bytes": 877522000
+    }
+  ],
+  "not_downloaded": [
+    {
+      "name": "Agora darknet marketplace listings",
+      "where": "Kaggle (login required)",
+      "licence": "none listed on Kaggle",
+      "reason": "Licence not stated and download needs a Kaggle account; not used."
+    },
+    {
+      "name": "CoDA (Dark Web text corpus)",
+      "where": "S2W / KAIST",
+      "licence": "research-only, gated application",
+      "reason": "Gated; access terms forbid redistribution; not requested."
+    },
+    {
+      "name": "DUTA-10K",
+      "where": "GVIS / Universidad de Leon",
+      "licence": "access terms not found publicly",
+      "reason": "No public download or licence found."
+    },
+    {
+      "name": "lince-benchmark/lince",
+      "where": "https://huggingface.co/datasets/lince-benchmark/lince",
+      "licence": "no licence tag",
+      "reason": "Licence not stated."
+    },
+    {
+      "name": "Scam-AI/*, FraudBench and similar",
+      "where": "Hugging Face",
+      "licence": "non-commercial or gated",
+      "reason": "Licence does not allow our use or needs an access request."
+    },
+    {
+      "name": "agarwalayushi/hinglish",
+      "where": "Hugging Face",
+      "licence": "CC BY 4.0",
+      "reason": "Speech (audio) corpus, not text; out of scope."
+    },
+    {
+      "name": "jason1966/PromptCloudHQ_flipkart-products",
+      "where": "Hugging Face",
+      "licence": "unknown",
+      "reason": "Licence unknown."
+    },
+    {
+      "name": "Any PS02 data (organiser demo data, our PS02 labels, PS02 answer key, ps02_max file)",
+      "where": "local",
+      "licence": "n/a",
+      "reason": "Excluded by the project owner."
+    },
+    {
+      "name": "VeriDark (SilkRoad1, Agora, DarkReddit+ authorship sets)",
+      "where": "Zenodo 6998371 / 7018853 / 6998363 / 6998375",
+      "licence": "restricted access on Zenodo",
+      "reason": "Access must be requested; not requested."
+    },
+    {
+      "name": "ai4bharat/IndicCorpV2",
+      "where": "https://huggingface.co/datasets/ai4bharat/IndicCorpV2",
+      "licence": "no licence tag on Hugging Face",
+      "reason": "Licence not stated on the dataset page; Sangraha (source_030, CC BY 4.0) used instead."
+    },
+    {
+      "name": "HingCB Hinglish cyberbullying benchmark",
+      "where": "Zenodo 22308396",
+      "licence": "none listed",
+      "reason": "Licence not stated."
+    },
+    {
+      "name": "Turkish ham/spam/smishing SMS corpus",
+      "where": "Zenodo 23374309",
+      "licence": "CC BY 4.0 but restricted access",
+      "reason": "Access must be requested."
+    }
+  ]
+}
